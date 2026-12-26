@@ -14,11 +14,27 @@
       },
       "oauth_client": [
         {
+          "client_id": "661603543438-fvo1anine4eouctl3ectck9avp23qseq.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.laketownturf",
+            "certificate_hash": "b6d08364bb3c258bf92ba5800aba042433dbdf0c"
+          }
+        },
+        {
           "client_id": "661603543438-r20tcj8bqpjng5s38arrm03gdtjki0br.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
             "package_name": "com.example.laketownturf",
             "certificate_hash": "cc796c43ccdc59567c921e416d720342d48f5479"
+          }
+        },
+        {
+          "client_id": "661603543438-rg1spv7brj2sd1hpmhilrrgieb1i47or.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.laketownturf",
+            "certificate_hash": "a2a73dbf78c491b79790bff361486acc87b986c0"
           }
         },
         {
