@@ -99,23 +99,14 @@ object PdfReceiptGenerator {
             if (width > right - x) pen.textSize *= (right - x) / width
             canvas.drawText(clean, x.toFloat(), baseline.toFloat(), pen)
         }
-        field(data.number, 351, 340, 933)
-        field(data.issued, 1110, 340, 1392)
-        field(data.name, 210, 498, 1375, 38)
-        field(data.flat, 236, 606, 486)
-        field(data.purpose, 611, 606, 910)
-        // The original template has one long "For" line. Give time its own labelled field.
-        pen.color = Color.WHITE
-        canvas.drawRect(923f, 563f, 1058f, 634f, pen)
-        pen.color = Color.rgb(0, 105, 134)
-        field("Timing", 932, 619, 1050, 36)
-        pen.color = Color.rgb(27, 43, 67)
-        field(data.timing, 1064, 606, 1380, 34)
-        pen.textSize = 33f
-        val count = pen.breakText(data.words, true, 945f, null)
-        val split = if (count == data.words.length) count else data.words.lastIndexOf(' ', count).coerceAtLeast(0)
-        field(data.words.take(split), 424, 707, 1380, 33)
-        if (split < data.words.length) field(data.words.drop(split), 78, 806, 968, 33)
+        field(data.number, 350, 346, 945, 38)
+        field(data.issued, 1115, 346, 1390, 38)
+        field(data.bookingDate, 362, 425, 698, 38)
+        field(data.timing, 1044, 425, 1384, 36)
+        field(data.name, 209, 518, 1384, 40)
+        field(data.flat, 236, 618, 490, 38)
+        field(data.purpose, 617, 618, 1384, 38)
+        field(data.words, 421, 719, 1384, 36)
         pen.typeface = Typeface.DEFAULT_BOLD
         field(data.amount, 209, 953, 580, 62)
     }
