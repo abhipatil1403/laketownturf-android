@@ -47,16 +47,17 @@ class LakeTownTurfFCMService : FirebaseMessagingService() {
         remoteMessage.notification?.let {
             val title = it.title ?: "Lake Town Turf"
             val body = it.body ?: ""
-            sendNotification(title, body)
+            sendNotification(title, body, remoteMessage.data["link"] ?: it.link?.toString())
         }
     }
 
-    private fun sendNotification(title: String, messageBody: String) {
+    private fun sendNotification(title: String, messageBody: String, link: String?) {
         val intent = Intent(this, MainActivity::class.java)
-        intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        if (link != null) intent.putExtra("link", link)
         val pendingIntent = PendingIntent.getActivity(
             this, 0, intent,
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_ONE_SHOT
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
 
         val channelId = getString(R.string.default_notification_channel_id)

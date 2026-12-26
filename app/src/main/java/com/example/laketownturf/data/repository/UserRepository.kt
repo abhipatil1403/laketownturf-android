@@ -1,5 +1,7 @@
 package com.example.laketownturf.data.repository
 
+import com.google.firebase.firestore.Source
+import kotlinx.coroutines.CancellationException
 import com.example.laketownturf.data.model.User
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
@@ -33,11 +35,13 @@ class UserRepository(
     /**
      * Fetches a user document by UID (one-shot read).
      */
-    suspend fun getUser(uid: String): Result<User?> {
+    suspend fun getUser(uid: String, source: Source = Source.DEFAULT): Result<User?> {
         return try {
-            val snapshot = usersCollection.document(uid).get().await()
+            val snapshot = usersCollection.document(uid).get(source).await()
             val user = snapshot.toObject(User::class.java)
             Result.success(user)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }

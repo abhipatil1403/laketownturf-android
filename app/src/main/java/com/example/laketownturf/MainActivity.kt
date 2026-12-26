@@ -1,5 +1,12 @@
 package com.example.laketownturf
 
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.core.view.doOnPreDraw
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.CancellationException
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.Lifecycle
 import com.example.laketownturf.utils.TurfClock
@@ -27,7 +34,6 @@ import com.example.laketownturf.data.repository.UserRepository
 import com.example.laketownturf.navigation.AppNavigation
 import com.example.laketownturf.theme.LakeTownTurfTheme
 import com.example.laketownturf.utils.ThemePreference
-import com.google.android.gms.tasks.OnCompleteListener
 import com.google.firebase.messaging.FirebaseMessaging
 import kotlinx.coroutines.launch
 
@@ -35,10 +41,10 @@ import com.razorpay.PaymentData
 import com.razorpay.PaymentResultWithDataListener
 import com.example.laketownturf.utils.PaymentManager
 
-import com.google.firebase.analytics.FirebaseAnalytics
 
 class MainActivity : ComponentActivity(), PaymentResultWithDataListener {
-    private lateinit var firebaseAnalytics: FirebaseAnalytics
+    private var awaitingRoute = true
+    private var pendingLink by mutableStateOf<Uri?>(null)
 
     private val requestPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission(),
@@ -49,13 +55,13 @@ class MainActivity : ComponentActivity(), PaymentResultWithDataListener {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        val splash = installSplashScreen()
         super.onCreate(savedInstanceState)
-        
-        firebaseAnalytics = FirebaseAnalytics.getInstance(this)
-
-        handleIntent(intent)
-
-        fetchFcmToken()
+        splash.setKeepOnScreenCondition { awaitingRoute }
+        pendingLink = if (savedInstanceState == null) launchLink(intent)
+            else savedInstanceState.getString("pendingLink")?.let(Uri::parse)
+        // Navigation must never dispatch an external intent before checking account status.
+        setIntent(Intent(this, MainActivity::class.java))
 
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) { TurfClock.runWhileVisible() }
@@ -69,12 +75,25 @@ class MainActivity : ComponentActivity(), PaymentResultWithDataListener {
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background,
                 ) {
-                    AppNavigation(onPlayerReady = {
-                        if (!requestedNotifications) {
-                            requestedNotifications = true
-                            askNotificationPermission()
-                        }
-                    })
+                    AppNavigation(
+                        themeReady = (application as LakeTownTurfApp).themeReady,
+                        onRouteReady = { awaitingRoute = false },
+                        pendingLink = pendingLink,
+                        consumeLink = { pendingLink = null },
+                        onPlayerReady = {
+                            if (!requestedNotifications) {
+                                requestedNotifications = true
+                                window.decorView.doOnPreDraw { view ->
+                                    view.post {
+                                        if (!isFinishing && !isDestroyed) {
+                                            fetchFcmToken()
+                                            askNotificationPermission()
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                    )
                 }
             }
         }
@@ -82,16 +101,16 @@ class MainActivity : ComponentActivity(), PaymentResultWithDataListener {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        handleIntent(intent)
-        setIntent(intent)
+        launchLink(intent)?.let { pendingLink = it }
     }
 
-    private fun handleIntent(intent: Intent?) {
-        val link = intent?.extras?.getString("link")
-        if (link != null) {
-            intent.data = Uri.parse(link)
-        }
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putString("pendingLink", pendingLink?.toString())
+        super.onSaveInstanceState(outState)
     }
+
+    private fun launchLink(intent: Intent): Uri? =
+        intent.getStringExtra("link")?.let(Uri::parse) ?: intent.data
 
     private var requestedNotifications = false
 
@@ -108,18 +127,18 @@ class MainActivity : ComponentActivity(), PaymentResultWithDataListener {
     }
 
     private fun fetchFcmToken() {
-        FirebaseMessaging.getInstance().token.addOnCompleteListener(OnCompleteListener { task ->
-            if (!task.isSuccessful) {
-                return@OnCompleteListener
+        lifecycleScope.launch(Dispatchers.IO) {
+            try {
+                val auth = AuthRepository()
+                val uid = auth.currentUser?.uid ?: return@launch
+                val token = FirebaseMessaging.getInstance().token.await()
+                if (auth.currentUser?.uid == uid) UserRepository().updateFcmToken(uid, token)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Play services may be offline. onNewToken and the next launch retry registration.
             }
-            val token = task.result
-            val currentUser = AuthRepository().currentUser
-            if (currentUser != null) {
-                lifecycleScope.launch {
-                    UserRepository().updateFcmToken(currentUser.uid, token)
-                }
-            }
-        })
+        }
     }
 
     override fun onPaymentSuccess(razorpayPaymentId: String?, paymentData: PaymentData?) {
