@@ -45,21 +45,48 @@ jobs:
 
   launch:
     needs: apk
+    permissions:
+      contents: read
+      actions: read
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-          fetch-depth: 2
+      - uses: actions/download-artifact@v4
+        id: previous
+        continue-on-error: true
+        with:
+          name: CI-input-requires-local-signing
+          run-id: 51995532296
+          github-token: ${{ github.token }}
+          path: prior
+      - uses: actions/setup-java@v4
+        if: steps.previous.outcome != 'success'
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/checkout@v4
+        if: steps.previous.outcome != 'success'
+        with:
+          # Last build before AndroidX SplashScreen, for repeatable comparison.
+          ref: 3126163dae5bd9f38cdfd9b1fb51aed715307b50
+          path: baseline
+          persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
           name: CI-input-requires-local-signing
       - name: Prepare comparison build
         run: |
           cp signing-input.bin candidate.apk
-          git worktree add --detach ../baseline HEAD^
-          cd ../baseline
+          python3 -m pip install --user pillow
+          if [[ -f prior/signing-input.bin ]]; then
+            echo "1b46e8f652b8607f2868417ee310d3d5216045b57ac37d9e49103cbd467f7273  prior/signing-input.bin" | sha256sum -c -
+            cp prior/signing-input.bin baseline.apk
+            exit 0
+          fi
+          cd baseline
           bash gradlew :app:assembleDebug --no-daemon --no-configuration-cache --console=plain
           cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/baseline.apk"
       - name: Enable emulator acceleration

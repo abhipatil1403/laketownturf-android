@@ -5,7 +5,6 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.key
 import androidx.navigation.compose.currentBackStackEntryAsState
 import com.google.firebase.firestore.Source
-import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -67,78 +66,68 @@ object Routes {
     const val ANALYTICS = "main/profile/analytics"
 }
 
-/**
- * Root-level navigation composable.
- * Determines the start destination based on auth state and user status.
- */
+internal data class LaunchSession(val uid: String?, val route: String?)
+
+internal suspend fun readLocalSession(
+    uid: String? = AuthRepository().currentUser?.uid,
+    cachedStatus: suspend (String) -> String? = {
+        UserRepository().getUser(it, Source.CACHE).getOrNull()?.status
+    },
+): LaunchSession {
+    if (uid == null) return LaunchSession(null, Routes.SIGN_IN)
+    return LaunchSession(uid, cachedStatus(uid)?.let(::profileRoute))
+}
+
 @Composable
-fun AppNavigation(
-    themeReady: Deferred<Unit>,
+internal fun AppNavigation(
+    initial: LaunchSession,
     onRouteReady: () -> Unit,
     pendingLink: Uri?,
     consumeLink: () -> Unit,
     onPlayerReady: () -> Unit,
 ) {
-    val authRepository = remember { lazy { AuthRepository() } }
+    val authRepository = remember { AuthRepository() }
     val userRepository = remember { lazy { UserRepository() } }
-    var retry by remember { mutableStateOf(0) }
-    var loadingProfile by remember { mutableStateOf(false) }
-    var lookupFailed by remember { mutableStateOf(false) }
-    var initial by remember { mutableStateOf<Pair<String?, String>?>(null) }
-
-    LaunchedEffect(retry) {
-        val uid = withContext(Dispatchers.IO) { authRepository.value.currentUser?.uid }
-        val cached = uid?.let {
-            withContext(Dispatchers.IO) {
-                userRepository.value.getUser(it, Source.CACHE).getOrNull()
-            }
-        }
-        themeReady.await()
-        if (uid == null) {
-            initial = null to Routes.SIGN_IN
-        } else if (cached != null) {
-            initial = uid to profileRoute(cached.status)
-        } else {
-            // Only a successful server read can establish that a profile does not exist.
-            loadingProfile = true
+    var current by remember { mutableStateOf(initial) }
+    val launch = current
+    val start = launch.route
+    if (start == null) {
+        val uid = requireNotNull(launch.uid)
+        var retry by remember { mutableStateOf(0) }
+        var lookupFailed by remember { mutableStateOf(false) }
+        // Only a successful server read can establish that a profile does not exist.
+        LaunchedEffect(retry) {
             val result = withTimeoutOrNull(10_000) {
                 withContext(Dispatchers.IO) { userRepository.value.getUser(uid, Source.SERVER) }
             }
-            if (result == null || result.isFailure) {
+            if (authRepository.currentUser?.uid != uid) {
+                current = LaunchSession(null, Routes.SIGN_IN)
+            } else if (result == null || result.isFailure) {
                 lookupFailed = true
             } else {
-                initial = uid to profileRoute(result.getOrNull()?.status)
+                current = LaunchSession(uid, profileRoute(result.getOrNull()?.status))
             }
-            loadingProfile = false
         }
-    }
-
-    val launch = initial
-    if (launch == null) {
-        if (loadingProfile || lookupFailed) {
-            Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally) {
-                if (lookupFailed) {
-                    Text("Could not load your player profile. Check your connection.")
-                    Button(onClick = { lookupFailed = false; loadingProfile = true; retry++ }) { Text("Try again") }
-                } else {
-                    Text("Connecting to your player profile…")
-                }
-                Button(onClick = {
-                    authRepository.value.signOut()
-                    consumeLink()
-                    lookupFailed = false
-                    loadingProfile = false
-                    retry++
-                }) { Text("Sign out") }
+        Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally) {
+            if (lookupFailed) {
+                Text("Could not load your player profile. Check your connection.")
+                Button(onClick = { lookupFailed = false; retry++ }) { Text("Try again") }
+            } else {
+                Text("Connecting to your player profile…")
             }
-            SideEffect(onRouteReady)
+            Button(onClick = {
+                authRepository.signOut()
+                consumeLink()
+                current = LaunchSession(null, Routes.SIGN_IN)
+            }) { Text("Sign out") }
         }
+        SideEffect(onRouteReady)
         return
     }
     // A restored back stack belongs only to the same player and access level.
-    key(launch.first, launch.second) {
-        PlayerGraph(launch.second, authRepository.value, userRepository, onRouteReady,
+    key(launch.uid, start) {
+        PlayerGraph(start, authRepository, userRepository, onRouteReady,
             pendingLink, consumeLink, onPlayerReady)
     }
 }
