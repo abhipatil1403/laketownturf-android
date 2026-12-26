@@ -2,8 +2,8 @@
 <resources>
     <style name="Theme.LakeTownTurf" parent="android:Theme.Material.NoActionBar">
 
-        <item name="android:statusBarColor">#1A1A2E</item>
-        <item name="android:navigationBarColor">#0F0F23</item>
+        <item name="android:statusBarColor">#101113</item>
+        <item name="android:navigationBarColor">#101113</item>
     </style>
 
     <style name="RazorpayTheme" parent="android:Theme.Material.Light.NoActionBar">

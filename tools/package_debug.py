@@ -42,7 +42,7 @@ def main():
     check(any(a and a["package_name"] == APP and a["certificate_hash"].lower() == PIN for a in registrations),
           "Pinned local certificate missing from Firebase Android OAuth clients")
     assets = {"assets/" + f.relative_to(ASSETS).as_posix(): f for f in ASSETS.rglob("*.webp")}
-    check(sum(k.startswith("assets/badges/") for k in assets) >= 7, "Missing badge images")
+    check(sum(k.startswith("assets/badges/") for k in assets) >= 12, "Missing badge images")
     OUT.mkdir(exist_ok=True, parents=True)
     with tempfile.TemporaryDirectory(dir=OUT) as tmp:
         raw, aligned, signed = [Path(tmp) / n for n in ("raw.apk", "aligned.apk", "LakeTownTurf.apk")]

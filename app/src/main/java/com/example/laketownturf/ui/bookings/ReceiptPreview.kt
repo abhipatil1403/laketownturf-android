@@ -7,9 +7,7 @@ import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -21,7 +19,6 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
@@ -78,67 +75,61 @@ internal fun ReceiptPreview(booking: Booking, dismiss: () -> Unit) {
         }
     }
 
-    Dialog(onDismissRequest = dismiss) {
-        Surface(shape = RoundedCornerShape(24.dp), tonalElevation = 4.dp) {
-            Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Payment receipt", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                    IconButton(onClick = dismiss) { Icon(Icons.Rounded.Close, "Close receipt") }
-                }
-                Spacer(Modifier.height(8.dp))
-                Crossfade(image, label = "Receipt reveal") { bitmap ->
-                    Box(Modifier.fillMaxWidth().aspectRatio(1456f / 1080f)
-                        .clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceVariant),
-                        contentAlignment = Alignment.Center) {
-                        if (bitmap != null) {
-                            Image(bitmap.asImageBitmap(), "Paid receipt for ${booking.date}, ₹${booking.amount}",
-                                Modifier.fillMaxSize())
-                        } else if (failed) {
-                            Column(Modifier.padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text("Couldn’t verify payment. Check your connection and try again.")
-                                TextButton(onClick = { retry++ }) { Text("Retry") }
-                            }
-                        } else CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+    Dialog(onDismissRequest = dismiss, properties = androidx.compose.ui.window.DialogProperties(
+        usePlatformDefaultWidth = false
+    )) {
+        Column(Modifier.widthIn(max = 760.dp).fillMaxWidth().safeDrawingPadding()
+            .verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
+            val bitmap = image
+            Box(Modifier.fillMaxWidth().aspectRatio(1456f / 1080f),
+                contentAlignment = Alignment.Center) {
+                if (bitmap != null) {
+                    Image(bitmap.asImageBitmap(), "Paid receipt for ${booking.date}, ₹${booking.amount}",
+                        Modifier.fillMaxSize())
+                } else if (failed) {
+                    Column(Modifier.padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("Couldn’t verify payment. Check your connection and try again.", color = Color.White)
+                        TextButton(onClick = { retry++ }) { Text("Retry") }
+                    }
+                } else CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+            }
+            Spacer(Modifier.height(16.dp))
+            val ready = image != null && !sharing && destination == null
+            Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                ReceiptAction(Modifier.weight(1f), ready, false) { format ->
+                    selected = format
+                    val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                        addCategory(Intent.CATEGORY_OPENABLE)
+                        type = format.mime
+                        putExtra(Intent.EXTRA_TITLE, "LakeTown-${booking.date}-${booking.startTime.replace(":", "")}${format.suffix}")
+                    }
+                    try {
+                        picker.launch(intent)
+                    } catch (e: android.content.ActivityNotFoundException) {
+                        notifyUser("No file picker available")
                     }
                 }
-                Spacer(Modifier.height(16.dp))
-                val ready = image != null && !sharing && destination == null
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    ReceiptAction(Modifier.weight(1f), ready, false) { format ->
-                        selected = format
-                        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
-                            addCategory(Intent.CATEGORY_OPENABLE)
-                            type = format.mime
-                            putExtra(Intent.EXTRA_TITLE, "LakeTown-${booking.date}-${booking.startTime.replace(":", "")}${format.suffix}")
-                        }
+                ReceiptAction(Modifier.weight(1f), ready, true) { format ->
+                    val bitmap = image ?: return@ReceiptAction
+                    sharing = true
+                    scope.launch {
                         try {
-                            picker.launch(intent)
-                        } catch (e: android.content.ActivityNotFoundException) {
-                            notifyUser("No file picker available")
-                        }
-                    }
-                    ReceiptAction(Modifier.weight(1f), ready, true) { format ->
-                        val bitmap = image ?: return@ReceiptAction
-                        sharing = true
-                        scope.launch {
-                            try {
-                                val uri = withContext(Dispatchers.IO) {
-                                    PdfReceiptGenerator.shareUri(context, bitmap, format)
-                                }
-                                val intent = Intent(Intent.ACTION_SEND).apply {
-                                    type = format.mime
-                                    clipData = ClipData.newRawUri("Receipt", uri)
-                                    putExtra(Intent.EXTRA_STREAM, uri)
-                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                }
-                                context.startActivity(Intent.createChooser(intent, "Share receipt"))
-                            } catch (e: CancellationException) {
-                                throw e
-                            } catch (e: Exception) {
-                                notifyUser("Couldn’t share receipt. Please try again.")
-                            } finally {
-                                sharing = false
+                            val uri = withContext(Dispatchers.IO) {
+                                PdfReceiptGenerator.shareUri(context, bitmap, format)
                             }
+                            val intent = Intent(Intent.ACTION_SEND).apply {
+                                type = format.mime
+                                clipData = ClipData.newRawUri("Receipt", uri)
+                                putExtra(Intent.EXTRA_STREAM, uri)
+                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            }
+                            context.startActivity(Intent.createChooser(intent, "Share receipt"))
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            notifyUser("Couldn’t share receipt. Please try again.")
+                        } finally {
+                            sharing = false
                         }
                     }
                 }
@@ -154,7 +145,7 @@ private fun ReceiptAction(modifier: Modifier, enabled: Boolean, share: Boolean, 
         Button(onClick = { open = true }, enabled = enabled, modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(16.dp), contentPadding = PaddingValues(8.dp),
             colors = if (share) ButtonDefaults.filledTonalButtonColors()
-                     else ButtonDefaults.buttonColors(containerColor = Color(0xFF10382D), contentColor = Color(0xFF94F6C0))) {
+                     else ButtonDefaults.buttonColors()) {
             Icon(if (share) Icons.Rounded.Share else Icons.Rounded.Download, null, Modifier.size(18.dp))
             Spacer(Modifier.width(6.dp))
             Text(if (share) "Share" else "Download")

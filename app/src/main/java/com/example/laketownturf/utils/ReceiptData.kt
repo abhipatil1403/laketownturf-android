@@ -9,7 +9,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 data class ReceiptData(val number: String, val issued: String, val name: String, val flat: String,
-    val purpose: String, val words: String, val amount: String)
+    val purpose: String, val timing: String, val words: String, val amount: String)
 
 private val units = "Zero One Two Three Four Five Six Seven Eight Nine Ten Eleven Twelve Thirteen Fourteen Fifteen Sixteen Seventeen Eighteen Nineteen".split(' ')
 private val tens = "Zero Ten Twenty Thirty Forty Fifty Sixty Seventy Eighty Ninety".split(' ')
@@ -49,5 +49,5 @@ fun receiptData(booking: Booking, user: User): ReceiptData {
         maximumFractionDigits = 2
     }.format(total)
     return ReceiptData(booking.razorpayPaymentId!!, issued, user.name.trim(), user.flatNo.ifBlank { "N/A" },
-        "Turf booking · $date · $times", amountWords, amount)
+        "Turf · $date", times, amountWords, amount)
 }

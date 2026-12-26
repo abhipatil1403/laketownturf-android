@@ -29,11 +29,11 @@ import com.example.laketownturf.R
 import com.example.laketownturf.ui.components.*
 
 @Composable
-fun SignInScreen(viewModel: SignInViewModel, onSignInSuccess: (SignInResult) -> Unit) {
+fun SignInScreen(landingSeen: Boolean, onStarted: () -> Unit, viewModel: SignInViewModel, onSignInSuccess: (SignInResult) -> Unit) {
     val state by viewModel.uiState.collectAsState()
     val context = LocalContext.current
     val focus = LocalFocusManager.current
-    var mode by rememberSaveable { mutableStateOf<AccessMode?>(null) }
+    var mode by rememberSaveable { mutableStateOf<AccessMode?>(if (landingSeen) AccessMode.SIGN_IN else null) }
     var email by rememberSaveable { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var showPassword by remember { mutableStateOf(false) }
@@ -51,7 +51,7 @@ fun SignInScreen(viewModel: SignInViewModel, onSignInSuccess: (SignInResult) -> 
         if (state.retryProfile) {
             viewModel.useAnotherAccount()
             password = ""
-        } else switch(if (mode == AccessMode.SIGN_IN) null else AccessMode.SIGN_IN)
+        } else if (mode != AccessMode.SIGN_IN) switch(AccessMode.SIGN_IN)
     }
     BackHandler(enabled = mode != null) { back() }
     LaunchedEffect(state.signInResult) {
@@ -60,7 +60,7 @@ fun SignInScreen(viewModel: SignInViewModel, onSignInSuccess: (SignInResult) -> 
 
     Crossfade(targetState = mode == null, label = "Authentication") { landing ->
         if (landing) {
-            TurfLanding { switch(AccessMode.SIGN_IN) }
+            TurfLanding { onStarted(); switch(AccessMode.SIGN_IN) }
         } else {
             val screen = mode ?: AccessMode.SIGN_IN
             val create = screen == AccessMode.CREATE
@@ -74,7 +74,7 @@ fun SignInScreen(viewModel: SignInViewModel, onSignInSuccess: (SignInResult) -> 
                     .verticalScroll(rememberScrollState()).padding(horizontal = 22.dp, vertical = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        IconButton(onClick = { back() }, enabled = !busy, modifier = Modifier.align(Alignment.CenterStart)) {
+                        if (create || reset) IconButton(onClick = { back() }, enabled = !busy, modifier = Modifier.align(Alignment.CenterStart)) {
                             Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back")
                         }
                         Text("Lake Town Turf", style = MaterialTheme.typography.titleMedium, color = cs.onSurfaceVariant)

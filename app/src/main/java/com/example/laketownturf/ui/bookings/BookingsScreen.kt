@@ -10,7 +10,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Send
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -66,6 +66,11 @@ fun BookingsScreen(
                 viewModel.clearDeepLinkedBooking()
             }
         }
+    }
+
+    val application = androidx.compose.ui.platform.LocalContext.current.applicationContext
+    LaunchedEffect(application) {
+        com.example.laketownturf.utils.PdfReceiptGenerator.warmTemplate(application)
     }
 
     LaunchedEffect(Unit) {
@@ -333,19 +338,23 @@ fun BookingCard(
                 }
             }
             
-            if (isConfirmed || booking.status == BookingStatus.COMPLETED) {
-                Spacer(modifier = Modifier.height(16.dp))
-                val context = androidx.compose.ui.platform.LocalContext.current
-                if (booking.canIssueReceipt()) {
-                    var preview by androidx.compose.runtime.saveable.rememberSaveable(booking.razorpayPaymentId) {
-                        mutableStateOf(false)
+            val context = androidx.compose.ui.platform.LocalContext.current
+            val canShare = isConfirmed || booking.status == BookingStatus.COMPLETED
+            val hasReceipt = booking.canIssueReceipt()
+            var preview by androidx.compose.runtime.saveable.rememberSaveable(booking.razorpayPaymentId) {
+                mutableStateOf(false)
+            }
+            if (preview && hasReceipt) ReceiptPreview(booking) { preview = false }
+            Spacer(Modifier.height(14.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (hasReceipt) {
+                    Button(onClick = { preview = true }, modifier = Modifier.weight(1.1f).heightIn(min = 48.dp),
+                        shape = RoundedCornerShape(14.dp), contentPadding = PaddingValues(horizontal = 4.dp)) {
+                        ActionText("View receipt")
                     }
-                    LTTButton(text = "View receipt", onClick = { preview = true }, modifier = Modifier.fillMaxWidth())
-                    if (preview) ReceiptPreview(booking) { preview = false }
-                    Spacer(Modifier.height(8.dp))
                 }
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilledIconButton(
+                if (canShare) {
+                    FilledTonalButton(
                         onClick = {
                             val shareIntent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
                                 type = "text/plain"
@@ -356,33 +365,23 @@ fun BookingCard(
                             }
                             context.startActivity(android.content.Intent.createChooser(shareIntent, "Share Booking"))
                         },
-                        modifier = Modifier.size(50.dp),
-                        colors = IconButtonDefaults.filledIconButtonColors(containerColor = cs.primaryContainer, contentColor = cs.onPrimaryContainer)
+                        modifier = (if (hasReceipt) Modifier.width(48.dp) else Modifier.weight(1f)).heightIn(min = 48.dp),
+                        shape = RoundedCornerShape(14.dp), contentPadding = PaddingValues(horizontal = 2.dp)
                     ) {
-                        Icon(androidx.compose.material.icons.Icons.Default.Send, contentDescription = "Share")
-                    }
-                    
-                    if (canCancel) {
-                        OutlinedButton(
-                            onClick = { showCancelDialog = true },
-                            modifier = Modifier.weight(1f).height(50.dp),
-                            shape = RoundedCornerShape(12.dp),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.error),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp)
-                        ) {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Center
-                            ) {
-                                Text("Cancel", fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                                Text(timeRemainingString, fontWeight = FontWeight.SemiBold, fontSize = 11.sp)
-                            }
+                        Icon(Icons.Default.Share, if (hasReceipt) "Share booking" else null, Modifier.size(19.dp))
+                        if (!hasReceipt) {
+                            Spacer(Modifier.width(6.dp))
+                            ActionText("Share")
                         }
                     }
                 }
-            } else if (canCancel) {
-                Spacer(modifier = Modifier.height(16.dp))
+                OutlinedButton(onClick = { onBookAgain(booking) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                    shape = RoundedCornerShape(14.dp), contentPadding = PaddingValues(horizontal = 4.dp)) {
+                    ActionText("Book again")
+                }
+            }
+            if (canCancel) {
+                Spacer(Modifier.height(10.dp))
                 OutlinedButton(
                     onClick = { showCancelDialog = true },
                     modifier = Modifier.fillMaxWidth().height(50.dp),
@@ -393,22 +392,17 @@ fun BookingCard(
                     Text("Cancel Booking ($timeRemainingString)", fontWeight = FontWeight.Bold)
                 }
             }
-            
-            // Rebook / Book Again feature
-            Spacer(modifier = Modifier.height(12.dp))
-            OutlinedButton(
-                onClick = { onBookAgain(booking) },
-                modifier = Modifier.fillMaxWidth().height(50.dp),
-                shape = RoundedCornerShape(12.dp),
-                border = androidx.compose.foundation.BorderStroke(1.dp, cs.primary),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = cs.primary)
-            ) {
-                Icon(Icons.Default.Refresh, contentDescription = null)
-                Spacer(modifier = Modifier.width(8.dp))
-                Text("Book Again", fontWeight = FontWeight.Bold)
-            }
         }
     }
+}
+
+@Composable
+private fun ActionText(label: String) {
+    androidx.compose.foundation.text.BasicText(
+        text = label, maxLines = 1, softWrap = false,
+        style = MaterialTheme.typography.labelLarge.copy(color = LocalContentColor.current),
+        autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = 14.sp)
+    )
 }
 
 @Composable

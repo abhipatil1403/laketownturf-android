@@ -8,7 +8,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -208,78 +207,92 @@ fun HomeScreen(
         containerColor = cs.background,
         contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
     ) { padding ->
-        LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            item {
+        val pick = uiState.recommendedSlot?.takeIf { uiState.recommendationReason != null }
+        val ordered = remember(uiState.slots, pick?.slotId) {
+            uiState.slots.sortedByDescending { it.slotId == pick?.slotId }
+        }
+        var minute by remember { mutableLongStateOf(System.currentTimeMillis() / 60000) }
+        LaunchedEffect(Unit) {
+            while (true) {
+                kotlinx.coroutines.delay(60001 - System.currentTimeMillis() % 60000)
+                minute = System.currentTimeMillis() / 60000
+            }
+        }
+        Column(Modifier.fillMaxSize().padding(padding)) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
                 Text(uiState.selectedDate.format(DateTimeFormatter.ofPattern("EEEE, d MMMM")),
                     style = MaterialTheme.typography.titleMedium, color = cs.onBackground)
                 Spacer(Modifier.height(10.dp))
                 DateSelector(uiState.selectedDate, viewModel::onDateSelected)
             }
-            when {
-                uiState.isLoading -> items(3) {
-                    com.example.laketownturf.ui.components.ShimmerBox(height = 84.dp)
-                }
-                uiState.isMaintenanceActive -> item {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 12.dp),
-                        contentAlignment = Alignment.TopCenter
-                    ) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
+            val listState = remember(uiState.selectedDate) { androidx.compose.foundation.lazy.LazyListState() }
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxWidth().weight(1f),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                when {
+                    uiState.isLoading -> items(3) {
+                        com.example.laketownturf.ui.components.ShimmerBox(height = 84.dp)
+                    }
+                    uiState.isMaintenanceActive -> item {
+                        Box(
                             modifier = Modifier
-                                .background(cs.errorContainer, shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp))
-                                .padding(24.dp)
+                                .fillMaxWidth()
+                                .padding(vertical = 12.dp),
+                            contentAlignment = Alignment.TopCenter
                         ) {
-                            androidx.compose.material.icons.Icons.Default.let {
-                                // Use standard alert icon
-                                androidx.compose.material3.Icon(
-                                    imageVector = androidx.compose.material.icons.Icons.Default.Info,
-                                    contentDescription = "Maintenance",
-                                    tint = cs.onErrorContainer,
-                                    modifier = Modifier.size(48.dp)
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                modifier = Modifier
+                                    .background(cs.errorContainer, shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp))
+                                    .padding(24.dp)
+                            ) {
+                                androidx.compose.material.icons.Icons.Default.let {
+                                    // Use standard alert icon
+                                    androidx.compose.material3.Icon(
+                                        imageVector = androidx.compose.material.icons.Icons.Default.Info,
+                                        contentDescription = "Maintenance",
+                                        tint = cs.onErrorContainer,
+                                        modifier = Modifier.size(48.dp)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.height(16.dp))
+                                Text(
+                                    text = "Bookings Paused",
+                                    style = MaterialTheme.typography.titleLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = cs.onErrorContainer
+                                )
+                                Spacer(modifier = Modifier.height(8.dp))
+                                Text(
+                                    text = uiState.maintenanceMessage ?: "The turf is currently not accepting bookings. Please check back later.",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = cs.onErrorContainer,
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
                                 )
                             }
-                            Spacer(modifier = Modifier.height(16.dp))
-                            Text(
-                                text = "Bookings Paused",
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Bold,
-                                color = cs.onErrorContainer
-                            )
-                            Spacer(modifier = Modifier.height(8.dp))
-                            Text(
-                                text = uiState.maintenanceMessage ?: "The turf is currently not accepting bookings. Please check back later.",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = cs.onErrorContainer,
-                                textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                            )
                         }
                     }
-                }
-                uiState.slots.isEmpty() -> item {
-                    Surface(shape = MaterialTheme.shapes.large, color = cs.surface) {
-                        Text("No slots available. Try another day.", Modifier.fillMaxWidth().padding(20.dp),
-                            style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
+                    uiState.slots.isEmpty() -> item {
+                        Surface(shape = MaterialTheme.shapes.large, color = cs.surface) {
+                            Text("No slots available. Try another day.", Modifier.fillMaxWidth().padding(20.dp),
+                                style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
+                        }
                     }
-                }
-                else -> {
-                    val pick = uiState.recommendedSlot?.takeIf { uiState.recommendationReason != null }
-                    val ordered = uiState.slots.sortedByDescending { it.slotId == pick?.slotId }
-                    items(ordered, key = { it.slotId }) { slot ->
-                        SlotCard(
-                            slot = slot,
-                            recommendation = uiState.recommendationReason.takeIf { slot.slotId == pick?.slotId },
-                            currentUserId = uiState.currentUserId,
-                            isTogglingWaitlist = uiState.togglingWaitlistForSlotId == slot.slotId,
-                            onClick = { if (!slot.isBooked) selectedSlotToBook = slot },
-                            onToggleWaitlist = { viewModel.toggleWaitlist(slot) }
-                        )
+                    else -> {
+                        items(ordered, key = { it.slotId }) { slot ->
+                            SlotCard(
+                                slot = slot,
+                                isPast = remember(slot.date, slot.startTime, minute) { slot.isPast() },
+                                recommendation = uiState.recommendationReason.takeIf { slot.slotId == pick?.slotId },
+                                currentUserId = uiState.currentUserId,
+                                isTogglingWaitlist = uiState.togglingWaitlistForSlotId == slot.slotId,
+                                onClick = { if (!slot.isBooked) selectedSlotToBook = slot },
+                                onToggleWaitlist = { viewModel.toggleWaitlist(slot) }
+                            )
+                        }
                     }
                 }
             }
@@ -648,25 +661,17 @@ fun DateSelector(
     selectedDate: LocalDate,
     onDateSelected: (LocalDate) -> Unit
 ) {
-    val dates = (0..6).map { LocalDate.now().plusDays(it.toLong()) }
-    val dayFormatter = DateTimeFormatter.ofPattern("EEE")
-    val dateFormatter = DateTimeFormatter.ofPattern("dd")
+    val today = LocalDate.now()
+    val dates = remember(today) { List(7) { today.plusDays(it.toLong()) } }
+    val dayFormatter = remember { DateTimeFormatter.ofPattern("EEE") }
+    val dateFormatter = remember { DateTimeFormatter.ofPattern("dd") }
     val cs = MaterialTheme.colorScheme
-
-    val days = androidx.compose.foundation.lazy.rememberLazyListState()
-    LaunchedEffect(selectedDate) {
-        val index = dates.indexOf(selectedDate)
-        if (index >= 0 && days.layoutInfo.visibleItemsInfo.none {
-            it.index == index && it.offset >= 0 && it.offset + it.size <= days.layoutInfo.viewportEndOffset
-        }) days.animateScrollToItem(index)
-    }
-    LazyRow(state = days, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        items(dates) { date ->
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        dates.forEach { date ->
             val selected = date == selectedDate
-            val fill by androidx.compose.animation.animateColorAsState(
-                if (selected) cs.primary else cs.surface, label = "day"
-            )
+            val fill = if (selected) cs.primary else cs.surface
             Surface(
+                modifier = Modifier.weight(1f),
                 selected = selected,
                 onClick = { onDateSelected(date) },
                 color = fill,
@@ -674,10 +679,10 @@ fun DateSelector(
                 border = androidx.compose.foundation.BorderStroke(1.dp, if (selected) cs.primary else cs.outline),
                 shape = MaterialTheme.shapes.large
             ) {
-                Column(Modifier.widthIn(min = 52.dp).padding(horizontal = 6.dp, vertical = 10.dp),
+                Column(Modifier.fillMaxWidth().padding(vertical = 10.dp),
                     horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(date.format(dayFormatter), style = MaterialTheme.typography.labelMedium)
-                    Text(date.format(dateFormatter), style = MaterialTheme.typography.titleLarge)
+                    Text(date.format(dayFormatter), maxLines = 1, style = MaterialTheme.typography.labelSmall)
+                    Text(date.format(dateFormatter), maxLines = 1, style = MaterialTheme.typography.titleMedium)
                 }
             }
         }
@@ -687,6 +692,7 @@ fun DateSelector(
 @Composable
 fun SlotCard(
     slot: Slot,
+    isPast: Boolean,
     currentUserId: String?,
     isTogglingWaitlist: Boolean = false,
     recommendation: String? = null,
@@ -695,13 +701,6 @@ fun SlotCard(
 ) {
     val cs = MaterialTheme.colorScheme
 
-    var isPast by remember(slot.date, slot.startTime) { mutableStateOf(slot.isPast()) }
-    LaunchedEffect(slot.date, slot.startTime) {
-        while (!isPast) {
-            kotlinx.coroutines.delay(15000)
-            isPast = slot.isPast()
-        }
-    }
     val isUnavailable = slot.isBooked || isPast
 
     val mine = slot.isBooked && currentUserId != null && slot.bookedBy == currentUserId
@@ -716,7 +715,7 @@ fun SlotCard(
     val accent = if (featured) PrimaryGreen else cs.primary
     val ink = if (featured) Color.White else cs.onSurface
     val panel = if (featured) Modifier.background(
-        Brush.linearGradient(listOf(Color(0xFF103D31), Color(0xFF07543E)))
+        Brush.linearGradient(listOf(Color(0xFF232429), Color(0xFF303238)))
     ) else Modifier
     Surface(
         modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large)
@@ -741,7 +740,7 @@ fun SlotCard(
             )
             if (featured) {
                 Text(recommendation.orEmpty(), Modifier.padding(top = 4.dp, bottom = 10.dp),
-                    color = Color(0xFFCEEBE1), style = MaterialTheme.typography.bodyMedium)
+                    color = Color(0xFFE3E4E8), style = MaterialTheme.typography.bodyMedium)
             }
             Spacer(Modifier.height(6.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {

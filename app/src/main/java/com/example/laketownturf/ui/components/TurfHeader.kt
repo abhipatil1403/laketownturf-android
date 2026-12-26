@@ -22,7 +22,7 @@ import com.example.laketownturf.theme.PrimaryGreen
 fun TurfHeader(title: String, kicker: String = "LAKE TOWN TURF") {
     Column(
         Modifier.fillMaxWidth().clip(MaterialTheme.shapes.extraLarge)
-            .background(Brush.horizontalGradient(listOf(Color(0xFF103B2D), Color(0xFF08734F))))
+            .background(Brush.horizontalGradient(listOf(Color(0xFF202126), Color(0xFF303238))))
             .drawBehind {
                 val pivot = Offset(size.width * .88f, size.height * .52f)
                 val ink = PrimaryGreen.copy(alpha = .27f)

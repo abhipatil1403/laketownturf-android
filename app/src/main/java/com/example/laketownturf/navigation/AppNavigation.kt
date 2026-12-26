@@ -68,6 +68,7 @@ fun AppNavigation(onPlayerReady: () -> Unit = {}) {
     val authRepository = remember { AuthRepository() }
     val userRepository = remember { UserRepository() }
 
+    var landingSeen by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     // Determine start destination based on auth state
     var startDestination by remember { mutableStateOf<String?>(null) }
     var isCheckingAuth by remember { mutableStateOf(true) }
@@ -153,6 +154,7 @@ fun AppNavigation(onPlayerReady: () -> Unit = {}) {
             val signInViewModel: SignInViewModel = viewModel()
 
             SignInScreen(
+                landingSeen = landingSeen, onStarted = { landingSeen = true },
                 viewModel = signInViewModel,
                 onSignInSuccess = { result ->
                     when (result) {

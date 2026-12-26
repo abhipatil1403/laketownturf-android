@@ -34,8 +34,8 @@ import java.util.Locale
 import java.text.NumberFormat
 
 private val mint = PrimaryGreen
-private val pitch = Color(0xFF103D31)
-private val pale = Color(0xFFCEE7DE)
+private val pitch = Color(0xFF1E2025)
+private val pale = Color(0xFFCDD0D8)
 private fun money(value: Double) = NumberFormat.getCurrencyInstance(Locale("en","IN")).apply {
     if (value % 1.0 == 0.0) maximumFractionDigits = 0
 }.format(value)
@@ -91,25 +91,26 @@ fun AnalyticsScreen(onNavigateBack: () -> Unit, viewModel: ProfileViewModel = vi
 
 @Composable
 private fun ActivityChart(stats: UserStats) {
-    val monday = stats.today.minusDays(stats.today.dayOfWeek.value - 1L)
     var page by rememberSaveable { mutableIntStateOf(0) }
-    val start = monday.minusWeeks(12L + page * 13L)
-    val end = minOf(start.plusDays(90), stats.today)
+    val lastMonth = java.time.YearMonth.from(stats.today).minusMonths(page * 3L)
+    val months = listOf(lastMonth.minusMonths(2), lastMonth.minusMonths(1), lastMonth)
+    val start = months.first().atDay(1)
+    val end = minOf(lastMonth.atEndOfMonth(), stats.today)
     val days = stats.daily.filterKeys { it in start..end }
     var picked by rememberSaveable(page) { mutableStateOf<String?>(null) }
     val selected = picked?.let { LocalDate.parse(it) }?.takeIf { it in start..end }
         ?: days.keys.maxOrNull() ?: end
     val detail = days[selected]
-    val shades = listOf(Color(0xFF285245), Color(0xFF388665), Color(0xFF52BE88),
+    val shades = listOf(Color(0xFF383B43), Color(0xFF388665), Color(0xFF52BE88),
         Color(0xFF80E99D), Color(0xFFCEFF92))
-    val short = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)
+    val short = DateTimeFormatter.ofPattern("MMM yyyy", Locale.ENGLISH)
     val full = DateTimeFormatter.ofPattern("EEE, d MMM yyyy", Locale.ENGLISH)
     val total = days.values.sumOf { it.matches }
     Surface(shape = RoundedCornerShape(24.dp), color = pitch, contentColor = Color.White) {
         Column(Modifier.fillMaxWidth().padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("${start.format(short)} – ${end.format(short)} ${end.year}",
+                    Text("${start.format(short)} – ${end.format(short)}",
                         color = pale, style = MaterialTheme.typography.labelMedium)
                     Text("$total " + if (total == 1) "match" else "matches",
                         style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
@@ -117,41 +118,42 @@ private fun ActivityChart(stats: UserStats) {
                         color = pale, style = MaterialTheme.typography.bodySmall)
                 }
                 IconButton(onClick = { page++ }, enabled = page < 3 || stats.daily.keys.any { it < start }) {
-                    Icon(Icons.Rounded.ChevronLeft, "Previous 13 weeks")
+                    Icon(Icons.Rounded.ChevronLeft, "Previous three months")
                 }
                 IconButton(onClick = { page-- }, enabled = page > 0) {
-                    Icon(Icons.Rounded.ChevronRight, "Next 13 weeks")
+                    Icon(Icons.Rounded.ChevronRight, "Next three months")
                 }
             }
             Spacer(Modifier.height(18.dp))
             val monthName = DateTimeFormatter.ofPattern("MMM", Locale.ENGLISH)
-            Row(Modifier.fillMaxWidth().padding(start = 36.dp)) {
-                for (week in 0..12) {
-                    val date = start.plusWeeks(week.toLong())
-                    Box(Modifier.weight(1f)) {
-                        if (date.dayOfMonth <= 7 || (week == 0 && date.dayOfMonth <= 12)) {
-                            Text(date.format(monthName), Modifier.wrapContentWidth(Alignment.Start, unbounded = true),
-                                style = MaterialTheme.typography.labelSmall, color = pale)
+            // Each month owns its partial weeks. A gap always separates adjacent months.
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                months.forEach { month ->
+                    val offset = month.atDay(1).dayOfWeek.value - 1
+                    val weeks = (offset + month.lengthOfMonth() + 6) / 7
+                    Column(Modifier.weight(weeks.toFloat()), horizontalAlignment = Alignment.CenterHorizontally) {
+                        repeat(7) { weekday ->
+                            Row(Modifier.fillMaxWidth()) {
+                                repeat(weeks) { week ->
+                                    val number = week * 7 + weekday + 1 - offset
+                                    val cell = Modifier.weight(1f).aspectRatio(1f)
+                                    if (number !in 1..month.lengthOfMonth() || month.atDay(number) > end) {
+                                        Spacer(cell)
+                                    } else {
+                                        val date = month.atDay(number)
+                                        val count = days[date]?.matches ?: 0
+                                        val active = date == selected
+                                        val shape = RoundedCornerShape(3.dp)
+                                        Box(cell.selectable(selected = active, onClick = { picked = date.toString() })
+                                            .semantics { contentDescription = "${date.format(full)}, $count matches" }
+                                            .padding(1.5.dp).background(shades[count.coerceAtMost(4)], shape)
+                                            .then(if (active) Modifier.border(1.5.dp, Color.White, shape) else Modifier))
+                                    }
+                                }
+                            }
                         }
-                    }
-                }
-            }
-            Spacer(Modifier.height(6.dp))
-            listOf("Mon", "", "Wed", "", "Fri", "", "Sun").forEachIndexed { row, label ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(label, Modifier.width(36.dp), style = MaterialTheme.typography.labelSmall, color = pale)
-                    repeat(13) { week ->
-                        val date = start.plusDays(week * 7L + row)
-                        val count = days[date]?.matches ?: 0
-                        val active = date == selected
-                        val shape = RoundedCornerShape(4.dp)
-                        val cell = Modifier.weight(1f).aspectRatio(1f)
-                        if (date > end) Spacer(cell)
-                        else Box(cell.selectable(selected = active, onClick = { picked = date.toString() })
-                            .semantics { contentDescription = "${date.format(full)}, $count matches" }
-                            .padding(2.dp)
-                            .background(shades[count.coerceAtMost(4)], shape)
-                            .then(if (active) Modifier.border(1.5.dp, Color.White, shape) else Modifier))
+                        Text(month.format(monthName), Modifier.padding(top = 6.dp),
+                            style = MaterialTheme.typography.labelMedium, color = pale)
                     }
                 }
             }
@@ -235,18 +237,7 @@ private fun BadgeGrid(badges: List<Achievement>) {
 
 @Composable
 private fun BadgeArt(badge: Achievement, modifier: Modifier) {
-    if (badge.asset.startsWith("bookings_")) {
-        Box(modifier.padding(4.dp).background(pitch, CircleShape).border(2.dp, Color(0xFFCEAD69), CircleShape),
-            contentAlignment = Alignment.Center) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Icon(Icons.Rounded.ConfirmationNumber, null, Modifier.size(18.dp), tint = mint)
-                Text(badge.target.toString(), color = Color(0xFFFFD885), fontWeight = FontWeight.Black,
-                    style = MaterialTheme.typography.titleMedium)
-            }
-        }
-    } else {
-        SubcomposeAsyncImage(model = "file:///android_asset/badges/${badge.asset}.webp",
+    SubcomposeAsyncImage(model = "file:///android_asset/badges/${badge.asset}.webp",
             contentDescription = null, modifier = modifier,
             error = { Icon(Icons.Rounded.EmojiEvents, null, tint = MaterialTheme.colorScheme.primary) })
-    }
 }
