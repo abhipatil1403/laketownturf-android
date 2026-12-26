@@ -52,7 +52,11 @@ class MainActivity : ComponentActivity(), PaymentResultWithDataListener {
     private val requestPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { isGranted: Boolean ->
-        if (!isGranted) {
+        val reminderUid = pendingProfileReminderUid
+        pendingProfileReminderUid = null
+        if (isGranted && reminderUid != null) {
+            registerProfileReminderTarget(reminderUid)
+        } else if (!isGranted) {
             Toast.makeText(this, "Notifications disabled", Toast.LENGTH_SHORT).show()
         }
     }
@@ -91,6 +95,7 @@ class MainActivity : ComponentActivity(), PaymentResultWithDataListener {
                         onRouteReady = { awaitingRoute = false },
                         pendingLink = pendingLink,
                         consumeLink = { pendingLink = null },
+                        onEnableProfileReminders = ::requestProfileReminderOptIn,
                         onPlayerReady = {
                             if (!requestedNotifications) {
                                 requestedNotifications = true
@@ -124,6 +129,42 @@ class MainActivity : ComponentActivity(), PaymentResultWithDataListener {
         intent.getStringExtra("link")?.let(Uri::parse) ?: intent.data
 
     private var requestedNotifications = false
+    private var pendingProfileReminderUid: String? = null
+
+    private fun requestProfileReminderOptIn() {
+        val uid = AuthRepository().currentUser?.uid ?: return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            pendingProfileReminderUid = uid
+            requestPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            registerProfileReminderTarget(uid)
+        }
+    }
+
+    private fun registerProfileReminderTarget(uid: String) {
+        lifecycleScope.launch(Dispatchers.IO) {
+            try {
+                val token = FirebaseMessaging.getInstance().token.await()
+                if (AuthRepository().currentUser?.uid == uid) {
+                    val result = UserRepository().registerProfileReminderTarget(uid, token)
+                    runOnUiThread {
+                        if (result.isSuccess) {
+                            Toast.makeText(this@MainActivity, "We’ll remind you if your profile is still unfinished.", Toast.LENGTH_LONG).show()
+                        } else {
+                            Toast.makeText(this@MainActivity, "Could not enable profile reminders. Try again later.", Toast.LENGTH_LONG).show()
+                        }
+                    }
+                }
+            } catch (_: Exception) {
+                runOnUiThread {
+                    Toast.makeText(this@MainActivity, "Could not enable profile reminders. Try again later.", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
 
     private fun askNotificationPermission() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {

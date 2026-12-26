@@ -26,6 +26,27 @@ fun FavoritesScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val cs = MaterialTheme.colorScheme
+    var playerPendingRemoval by remember { mutableStateOf<Player?>(null) }
+
+    playerPendingRemoval?.let { player ->
+        AlertDialog(
+            onDismissRequest = { playerPendingRemoval = null },
+            title = { Text("Remove favorite player?") },
+            text = { Text("Remove ${player.name} from your favorite players?") },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.removeSavedPlayer(player)
+                    playerPendingRemoval = null
+                }) { Text("Remove", color = cs.error) }
+            },
+            dismissButton = {
+                TextButton(onClick = { playerPendingRemoval = null }) { Text("Cancel") }
+            },
+            containerColor = cs.surface,
+            titleContentColor = cs.onSurface,
+            textContentColor = cs.onSurfaceVariant
+        )
+    }
 
     Scaffold(
         topBar = {
@@ -102,7 +123,7 @@ fun FavoritesScreen(
                                 )
                             }
                             
-                            IconButton(onClick = { viewModel.removeSavedPlayer(player) }) {
+                            IconButton(onClick = { playerPendingRemoval = player }) {
                                 Icon(
                                     Icons.Filled.PersonRemove,
                                     contentDescription = "Remove Favorite",

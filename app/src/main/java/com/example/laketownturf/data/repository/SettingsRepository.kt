@@ -10,7 +10,9 @@ data class AppSettings(
     val maintenanceMode: Boolean = false,
     val maintenanceMessage: String = "",
     val maintenanceStartDate: String = "",
-    val maintenanceEndDate: String = ""
+    val maintenanceEndDate: String = "",
+    val officePhone: String = "",
+    val officeEmail: String = ""
 ) {
     fun isMaintenanceActiveForDate(date: LocalDate): Boolean {
         if (!maintenanceMode) return false

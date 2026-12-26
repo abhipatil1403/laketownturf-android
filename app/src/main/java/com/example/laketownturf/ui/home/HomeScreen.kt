@@ -223,6 +223,12 @@ fun HomeScreen(
                 DateSelector(minute.toLocalDate(), uiState.selectedDate, viewModel::onDateSelected)
             }
             val listState = remember(uiState.selectedDate) { androidx.compose.foundation.lazy.LazyListState() }
+            // The recommendation is calculated after slots arrive. If the list kept a
+            // previous scroll offset, moving that slot to index 0 would put it above
+            // the viewport. Return to the top when a recommendation is ready/changes.
+            LaunchedEffect(pick?.slotId) {
+                if (pick != null) listState.scrollToItem(0)
+            }
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxWidth().weight(1f),
@@ -331,6 +337,7 @@ fun BookingDetailsSheet(
     var guests by remember { mutableStateOf(pendingRebook?.guests ?: listOf<Guest>()) }
     var policyAgreed by remember { mutableStateOf(false) }
     var showSavedPlayersModal by remember { mutableStateOf(false) }
+    var playerPendingRemoval by remember { mutableStateOf<Player?>(null) }
     val guestFee = 100.0
     val cs = MaterialTheme.colorScheme
     
@@ -352,6 +359,26 @@ fun BookingDetailsSheet(
                 players = updated
             },
             onRemovePlayer = onRemoveSavedPlayer
+        )
+    }
+
+    playerPendingRemoval?.let { player ->
+        AlertDialog(
+            onDismissRequest = { playerPendingRemoval = null },
+            title = { Text("Remove favorite player?") },
+            text = { Text("Remove ${player.name} from your favorite players?") },
+            confirmButton = {
+                TextButton(onClick = {
+                    onRemoveSavedPlayer(player)
+                    playerPendingRemoval = null
+                }) { Text("Remove", color = cs.error) }
+            },
+            dismissButton = {
+                TextButton(onClick = { playerPendingRemoval = null }) { Text("Cancel") }
+            },
+            containerColor = cs.surface,
+            titleContentColor = cs.onSurface,
+            textContentColor = cs.onSurfaceVariant
         )
     }
 
@@ -416,7 +443,7 @@ fun BookingDetailsSheet(
                         Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
                             if (isComplete) {
                                 IconButton(onClick = {
-                                    if (isSaved) onRemoveSavedPlayer(player) else onSavePlayer(player)
+                                    if (isSaved) playerPendingRemoval = player else onSavePlayer(player)
                                 }) {
                                     Icon(
                                         if (isSaved) Icons.Default.Star else Icons.Default.StarBorder,
@@ -790,6 +817,7 @@ fun SavedPlayersModal(
     onRemovePlayer: (Player) -> Unit
 ) {
     var searchQuery by remember { mutableStateOf("") }
+    var playerPendingRemoval by remember { mutableStateOf<Player?>(null) }
     val filteredPlayers = savedPlayers.filter {
         it.name.contains(searchQuery, ignoreCase = true) ||
         it.blockNo.contains(searchQuery, ignoreCase = true) ||
@@ -851,5 +879,25 @@ fun SavedPlayersModal(
                 }
             }
         }
+    }
+
+    playerPendingRemoval?.let { player ->
+        AlertDialog(
+            onDismissRequest = { playerPendingRemoval = null },
+            title = { Text("Remove favorite player?") },
+            text = { Text("Remove ${player.name} from your favorite players?") },
+            confirmButton = {
+                TextButton(onClick = {
+                    onRemovePlayer(player)
+                    playerPendingRemoval = null
+                }) { Text("Remove", color = cs.error) }
+            },
+            dismissButton = {
+                TextButton(onClick = { playerPendingRemoval = null }) { Text("Cancel") }
+            },
+            containerColor = cs.surface,
+            titleContentColor = cs.onSurface,
+            textContentColor = cs.onSurfaceVariant
+        )
     }
 }

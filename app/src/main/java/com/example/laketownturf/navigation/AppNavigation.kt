@@ -1,5 +1,7 @@
 package com.example.laketownturf.navigation
 
+import com.example.laketownturf.ui.auth.TurfLanding
+import androidx.compose.runtime.saveable.rememberSaveable
 import android.net.Uri
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.key
@@ -7,7 +9,6 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import com.google.firebase.firestore.Source
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxSize
@@ -49,6 +50,7 @@ import com.example.laketownturf.ui.components.AppBottomBar
 import com.example.laketownturf.ui.components.BottomNavItem
 import com.example.laketownturf.ui.home.HomeScreen
 import com.example.laketownturf.ui.profile.ProfileScreen
+import com.example.laketownturf.ui.profile.FeedbackScreen
 import kotlinx.coroutines.launch
 
 /** All navigation route constants. */
@@ -64,6 +66,7 @@ object Routes {
     const val PROFILE = "main/profile"
     const val FAVORITES = "main/profile/favorites"
     const val ANALYTICS = "main/profile/analytics"
+    const val FEEDBACK = "main/profile/feedback"
 }
 
 internal data class LaunchSession(val uid: String?, val route: String?)
@@ -85,7 +88,16 @@ internal fun AppNavigation(
     pendingLink: Uri?,
     consumeLink: () -> Unit,
     onPlayerReady: () -> Unit,
+    onEnableProfileReminders: () -> Unit,
 ) {
+    // The public landing screen needs neither the player graph nor Firestore.
+    // Build those only after Get started, preserving the choice across recreation.
+    var started by rememberSaveable { mutableStateOf(initial.uid != null) }
+    if (!started) {
+        TurfLanding { started = true }
+        SideEffect(onRouteReady)
+        return
+    }
     val authRepository = remember { AuthRepository() }
     val userRepository = remember { lazy { UserRepository() } }
     var current by remember { mutableStateOf(initial) }
@@ -95,10 +107,11 @@ internal fun AppNavigation(
         val uid = requireNotNull(launch.uid)
         var retry by remember { mutableStateOf(0) }
         var lookupFailed by remember { mutableStateOf(false) }
-        // Only a successful server read can establish that a profile does not exist.
+        // Resolve an uncached profile after showing the app shell. Network access must
+        // never hold the system splash screen or block offline startup.
         LaunchedEffect(retry) {
-            val result = withTimeoutOrNull(10_000) {
-                withContext(Dispatchers.IO) { userRepository.value.getUser(uid, Source.SERVER) }
+            val result = withContext(Dispatchers.IO) {
+                userRepository.value.getUser(uid, Source.SERVER)
             }
             if (authRepository.currentUser?.uid != uid) {
                 current = LaunchSession(null, Routes.SIGN_IN)
@@ -114,7 +127,7 @@ internal fun AppNavigation(
                 Text("Could not load your player profile. Check your connection.")
                 Button(onClick = { lookupFailed = false; retry++ }) { Text("Try again") }
             } else {
-                Text("Connecting to your player profile…")
+                Text("Welcome back. Loading your player profile…")
             }
             Button(onClick = {
                 authRepository.signOut()
@@ -128,7 +141,7 @@ internal fun AppNavigation(
     // A restored back stack belongs only to the same player and access level.
     key(launch.uid, start) {
         PlayerGraph(start, authRepository, userRepository, onRouteReady,
-            pendingLink, consumeLink, onPlayerReady)
+            pendingLink, consumeLink, onPlayerReady, onEnableProfileReminders)
     }
 }
 
@@ -147,9 +160,9 @@ private fun PlayerGraph(
     pendingLink: Uri?,
     consumeLink: () -> Unit,
     onPlayerReady: () -> Unit,
+    onEnableProfileReminders: () -> Unit,
 ) {
     val navController = rememberNavController()
-    var landingSeen by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     // Global real-time observer to kick out revoked users or admit approved users instantly
     val session by remember { authRepository.observeAuthState() }.collectAsState(authRepository.currentUser)
     LaunchedEffect(session?.uid) {
@@ -210,7 +223,6 @@ private fun PlayerGraph(
             val signInViewModel: SignInViewModel = viewModel()
 
             SignInScreen(
-                landingSeen = landingSeen, onStarted = { landingSeen = true },
                 viewModel = signInViewModel,
                 onSignInSuccess = { result ->
                     when (result) {
@@ -250,6 +262,7 @@ private fun PlayerGraph(
                         popUpTo(navController.graph.id) { inclusive = false }
                     }
                 },
+                onEnableReminders = onEnableProfileReminders,
             )
         }
 
@@ -377,6 +390,10 @@ private fun PlayerGraph(
                 onNavigateBack = { navController.popBackStack() }
             )
         }
+
+        composable(Routes.FEEDBACK) {
+            FeedbackScreen(onNavigateBack = { navController.popBackStack() })
+        }
     }
 }
 
@@ -446,7 +463,8 @@ private fun MainScreenWithBottomNav(
                         }
                     },
                     onNavigateToFavorites = { navController.navigate(Routes.FAVORITES) },
-                    onNavigateToAnalytics = { navController.navigate(Routes.ANALYTICS) }
+                    onNavigateToAnalytics = { navController.navigate(Routes.ANALYTICS) },
+                    onNavigateToFeedback = { navController.navigate(Routes.FEEDBACK) }
                 )
             }
         }

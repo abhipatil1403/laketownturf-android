@@ -101,6 +101,37 @@ class UserRepository(
         return updateUser(uid, mapOf("fcmToken" to token))
     }
 
+    /** Register an opted-in user who has not completed a users/{uid} profile yet. */
+    suspend fun registerProfileReminderTarget(uid: String, token: String): Result<Unit> {
+        return try {
+            val ref = firestore.collection("profile_reminder_targets").document(uid)
+            firestore.runTransaction { transaction ->
+                val existing = transaction.get(ref)
+                if (existing.exists()) {
+                    transaction.update(ref, "fcmToken", token)
+                } else {
+                    transaction.set(ref, mapOf(
+                        "uid" to uid,
+                        "fcmToken" to token,
+                        "createdAt" to com.google.firebase.firestore.FieldValue.serverTimestamp()
+                    ))
+                }
+            }.await()
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun clearProfileReminderTarget(uid: String): Result<Unit> {
+        return try {
+            firestore.collection("profile_reminder_targets").document(uid).delete().await()
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
     /**
      * Adds a player to the user's savedPlayers list.
      */

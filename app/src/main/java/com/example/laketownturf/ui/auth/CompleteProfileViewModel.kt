@@ -132,6 +132,9 @@ class CompleteProfileViewModel(
             val result = userRepository.createUser(user)
             result.fold(
                 onSuccess = {
+                    viewModelScope.launch {
+                        userRepository.clearProfileReminderTarget(currentUser.uid)
+                    }
                     // Fetch and update FCM token
                     com.google.firebase.messaging.FirebaseMessaging.getInstance().token.addOnCompleteListener(
                         com.google.android.gms.tasks.OnCompleteListener { task ->

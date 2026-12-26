@@ -2,6 +2,8 @@
 <!-- Keep the widest corners of the mark inside the system's circular safe area. -->
 <inset xmlns:android="http://schemas.android.com/apk/res/android"
     android:inset="26%">
-    <bitmap android:src="@drawable/logo" android:gravity="fill"
-        android:filter="true" android:tint="@android:color/white" />
+    <!-- Scale the full square wordmark into the platform splash icon safe area.
+         Centering at intrinsic bitmap size crops the artwork on high-density devices. -->
+    <bitmap android:src="@drawable/applogo" android:gravity="fill"
+        android:filter="true" />
 </inset>

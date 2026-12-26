@@ -54,6 +54,7 @@ fun CompleteProfileScreen(
     viewModel: CompleteProfileViewModel,
     onProfileComplete: () -> Unit,
     onSignOut: () -> Unit,
+    onEnableReminders: () -> Unit = {},
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -109,6 +110,16 @@ fun CompleteProfileScreen(
                     style = MaterialTheme.typography.bodyMedium,
                     color = cs.onSurfaceVariant,
                 )
+            }
+
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "Need to finish later? Turn on one reminder to come back to your profile.",
+                style = MaterialTheme.typography.bodySmall,
+                color = cs.onSurfaceVariant,
+            )
+            androidx.compose.material3.TextButton(onClick = onEnableReminders) {
+                Text("Turn on profile reminder")
             }
 
             androidx.compose.material3.TextButton(onClick = onSignOut, enabled = !uiState.isLoading) {

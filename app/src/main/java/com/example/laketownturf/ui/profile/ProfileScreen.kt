@@ -66,6 +66,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.laketownturf.data.model.UserType
+import com.example.laketownturf.data.repository.AppSettings
+import com.example.laketownturf.data.repository.SettingsRepository
 import com.example.laketownturf.ui.components.LTTButton
 import com.example.laketownturf.ui.components.LTTDangerButton
 import com.example.laketownturf.ui.components.ShimmerLoadingList
@@ -79,13 +81,17 @@ fun ProfileScreen(
     onLogout: () -> Unit,
     onNavigateToFavorites: () -> Unit = {},
     onNavigateToAnalytics: () -> Unit = {},
+    onNavigateToFeedback: () -> Unit = {},
     viewModel: ProfileViewModel = viewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
     val cs = MaterialTheme.colorScheme
+    val context = LocalContext.current
     val isDarkMode by ThemePreference.isDarkMode.collectAsState()
     var showLogoutDialog by remember { mutableStateOf(false) }
+    var showContactOfficeDialog by remember { mutableStateOf(false) }
+    val officeSettings by remember { SettingsRepository().observeSettings() }.collectAsState(initial = AppSettings())
     val interactionSource = remember { MutableInteractionSource() }
 
 
@@ -110,6 +116,36 @@ fun ProfileScreen(
             containerColor = cs.surface,
             titleContentColor = cs.onSurface,
             textContentColor = cs.onSurfaceVariant
+        )
+    }
+
+    if (showContactOfficeDialog) {
+        AlertDialog(
+            onDismissRequest = { showContactOfficeDialog = false },
+            title = { Text("Contact Office") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (officeSettings.officePhone.isNotBlank()) Text("Phone: ${officeSettings.officePhone}")
+                    if (officeSettings.officeEmail.isNotBlank()) Text("Email: ${officeSettings.officeEmail}")
+                    if (officeSettings.officePhone.isBlank() && officeSettings.officeEmail.isBlank()) Text("Office contact details haven’t been added yet. Please check back later.")
+                }
+            },
+            confirmButton = {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (officeSettings.officePhone.isNotBlank()) TextButton(onClick = {
+                        showContactOfficeDialog = false
+                        context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${Uri.encode(officeSettings.officePhone)}")))
+                    }) { Text("Call") }
+                    if (officeSettings.officeEmail.isNotBlank()) TextButton(onClick = {
+                        showContactOfficeDialog = false
+                        context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:${Uri.encode(officeSettings.officeEmail)}")))
+                    }) { Text("Email") }
+                }
+            },
+            dismissButton = { TextButton(onClick = { showContactOfficeDialog = false }) { Text("Close") } },
+            containerColor = cs.surface,
+            titleContentColor = cs.onSurface,
+            textContentColor = cs.onSurfaceVariant,
         )
     }
 
@@ -563,7 +599,6 @@ fun ProfileScreen(
             Spacer(modifier = Modifier.height(32.dp))
 
             // Legal Links
-            val context = LocalContext.current
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = cs.surface),
@@ -607,6 +642,22 @@ fun ProfileScreen(
                             modifier = Modifier.weight(1f)
                         )
                     }
+                    HorizontalDivider(color = cs.outlineVariant.copy(alpha = 0.5f), modifier = Modifier.padding(horizontal = 20.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth().clickable(onClick = onNavigateToFeedback).padding(horizontal = 20.dp, vertical = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("Feedback", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = cs.onSurface, modifier = Modifier.weight(1f))
+                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = cs.onSurfaceVariant)
+                    }
+                    HorizontalDivider(color = cs.outlineVariant.copy(alpha = 0.5f), modifier = Modifier.padding(horizontal = 20.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth().clickable { showContactOfficeDialog = true }.padding(horizontal = 20.dp, vertical = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("Contact Office", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = cs.onSurface, modifier = Modifier.weight(1f))
+                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = cs.onSurfaceVariant)
+                    }
                 }
             }
 
@@ -619,6 +670,8 @@ fun ProfileScreen(
                 modifier = Modifier.fillMaxWidth(),
             )
             
+            Text("created by abhishek", modifier = Modifier.fillMaxWidth().padding(top = 16.dp), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant.copy(alpha = 0.65f))
+            Text("Crafted indigenously for our society", modifier = Modifier.fillMaxWidth().padding(top = 3.dp), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant.copy(alpha = 0.65f))
             Spacer(modifier = Modifier.height(32.dp))
         }
     }

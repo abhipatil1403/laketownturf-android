@@ -47,11 +47,12 @@ class LakeTownTurfFCMService : FirebaseMessagingService() {
         remoteMessage.notification?.let {
             val title = it.title ?: "Lake Town Turf"
             val body = it.body ?: ""
-            sendNotification(title, body, remoteMessage.data["link"] ?: it.link?.toString())
+            val notificationId = remoteMessage.messageId?.hashCode() ?: System.currentTimeMillis().toInt()
+            sendNotification(title, body, remoteMessage.data["link"] ?: it.link?.toString(), notificationId)
         }
     }
 
-    private fun sendNotification(title: String, messageBody: String, link: String?) {
+    private fun sendNotification(title: String, messageBody: String, link: String?, notificationId: Int) {
         val intent = Intent(this, MainActivity::class.java)
         intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         if (link != null) intent.putExtra("link", link)
@@ -82,7 +83,7 @@ class LakeTownTurfFCMService : FirebaseMessagingService() {
             notificationManager.createNotificationChannel(channel)
         }
 
-        notificationManager.notify(0, notificationBuilder.build())
+        notificationManager.notify(notificationId, notificationBuilder.build())
     }
 
     companion object {

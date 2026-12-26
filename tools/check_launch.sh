@@ -69,18 +69,18 @@ for build in baseline candidate; do
     sleep 1
   done
   echo "Launch $build cold median ms $(sort -n /tmp/$build.cold | sed -n 3p)"
-  adb shell settings put global always_finish_activities 1
+  # Clear the task while retaining the Linux process. A background return alone is hot.
   for i in 1 2 3; do
     pid=$(adb shell pidof "$pkg")
     adb shell input keyevent HOME
     sleep 2
-    start
+    start -f 0x10008000
+    grep -q "LaunchState: WARM" /tmp/start.txt || fail "Expected a WARM activity launch"
     [[ "$(adb shell pidof "$pkg")" == "$pid" ]] || fail "Warm launch restarted process"
     awk '/TotalTime/ {print $2}' /tmp/start.txt >> "/tmp/$build.warm"
     sleep 1
   done
   echo "Launch $build warm median ms $(sort -n /tmp/$build.warm | sed -n 2p)"
-  adb shell settings put global always_finish_activities 0
   if [[ $build == baseline ]]; then adb uninstall "$pkg"; fi
 done
 landing "warm"

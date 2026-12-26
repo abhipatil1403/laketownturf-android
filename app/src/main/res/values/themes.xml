@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <color name="launch_green">#006747</color>
+    <color name="launch_green">#0AB95D</color>
 
     <style name="Theme.LakeTownTurf.Starting" parent="Theme.SplashScreen">
         <item name="android:windowSplashScreenBehavior" tools:targetApi="33">icon_preferred</item>
@@ -11,10 +11,12 @@
         <item name="android:navigationBarColor">@color/launch_green</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowBackground">@color/launch_green</item>
     </style>
 
     <style name="Theme.LakeTownTurf" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/launch_green</item>
+        <item name="android:windowActionModeOverlay">true</item>
 
         <item name="android:statusBarColor">#101113</item>
         <item name="android:navigationBarColor">#101113</item>
