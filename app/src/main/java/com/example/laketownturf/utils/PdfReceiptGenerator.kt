@@ -14,47 +14,67 @@ import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 import java.io.File
 
+enum class ReceiptFormat(val label: String, val mime: String, val suffix: String) {
+    PNG("Image (PNG)", "image/png", ".png"),
+    PDF("PDF document", "application/pdf", ".pdf")
+}
+
 object PdfReceiptGenerator {
-    suspend fun generateAndGetUri(context: Context, booking: Booking): Uri = withContext(Dispatchers.IO) {
+    suspend fun preview(context: Context, booking: Booking): Bitmap = withContext(Dispatchers.IO) {
         val auth = FirebaseAuth.getInstance()
         val uid = requireNotNull(auth.currentUser?.uid)
         require(uid == booking.uid && booking.canIssueReceipt())
         val db = FirebaseFirestore.getInstance()
         // The template already carries a PAID seal. Never infer paid status from model defaults.
-        val profile = db.collection("users").document(uid).get(Source.SERVER).await()
-        val user = requireNotNull(profile.toObject(User::class.java)).copy(uid = profile.id)
+        val profileTask = db.collection("users").document(uid).get(Source.SERVER)
         val snap = db.collection("bookings").document(booking.bookingId).get(Source.SERVER).await()
+        val profile = profileTask.await()
+        val user = requireNotNull(profile.toObject(User::class.java)).copy(uid = profile.id)
         require(!snap.metadata.hasPendingWrites() && snap.getString("paymentStatus") == PaymentStatus.PAID)
         require(snap.getLong("timestamp") != null && auth.currentUser?.uid == uid)
         val current = requireNotNull(snap.toObject(Booking::class.java))
         require(current.bookingId == snap.id && current.razorpayPaymentId == booking.razorpayPaymentId)
         val data = receiptData(current, user)
+        Bitmap.createBitmap(1456, 1080, Bitmap.Config.ARGB_8888).also {
+            draw(context, Canvas(it), data)
+        }
+    }
+
+    fun shareUri(context: Context, image: Bitmap, format: ReceiptFormat): Uri {
         val dir = File(context.cacheDir, "receipts").apply { mkdirs() }
-        val file = File.createTempFile("Turf_", ".pdf", dir)
+        val cutoff = System.currentTimeMillis() - 86_400_000L
+        dir.listFiles()?.filter { it.isFile && it.lastModified() < cutoff }?.forEach { it.delete() }
+        val file = File.createTempFile("Turf_", format.suffix, dir)
         try {
-            val pdf = PdfDocument()
-            try {
-                val page = pdf.startPage(PdfDocument.PageInfo.Builder(728, 540, 1).create())
-                try {
-                    draw(context, page.canvas, data)
-                } finally {
-                    pdf.finishPage(page)
-                }
-                file.outputStream().use { pdf.writeTo(it) }
-            } finally {
-                pdf.close()
-            }
-            FileProvider.getUriForFile(context, context.packageName + ".fileprovider", file)
+            file.outputStream().use { write(image, format, it) }
+            return FileProvider.getUriForFile(context, context.packageName + ".fileprovider", file)
         } catch (e: Exception) {
             file.delete()
             throw e
         }
     }
 
+    fun write(image: Bitmap, format: ReceiptFormat, output: java.io.OutputStream) {
+        if (format == ReceiptFormat.PNG) {
+            check(image.compress(Bitmap.CompressFormat.PNG, 100, output))
+            return
+        }
+        val pdf = PdfDocument()
+        try {
+            val page = pdf.startPage(PdfDocument.PageInfo.Builder(728, 540, 1).create())
+            try {
+                page.canvas.drawBitmap(image, null, Rect(0, 0, 728, 540), Paint(Paint.FILTER_BITMAP_FLAG))
+            } finally {
+                pdf.finishPage(page)
+            }
+            pdf.writeTo(output)
+        } finally {
+            pdf.close()
+        }
+    }
+
     private fun draw(context: Context, canvas: Canvas, data: ReceiptData) {
         val template = context.assets.open("receipt.webp").use { requireNotNull(BitmapFactory.decodeStream(it)) }
-        // Coordinates are in the supplied 1456 x 1080 template's native space.
-        canvas.scale(.5f, .5f)
         canvas.drawBitmap(template, null, Rect(0, 0, 1456, 1080), Paint(Paint.FILTER_BITMAP_FLAG))
         val pen = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)

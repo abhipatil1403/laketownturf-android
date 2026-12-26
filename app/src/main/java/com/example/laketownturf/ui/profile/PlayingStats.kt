@@ -70,6 +70,11 @@ fun playingStats(bookings: List<Booking>, now: LocalDateTime = LocalDateTime.now
         cursor = cursor.minusWeeks(1)
     }
     val approved = bookings.count { it.status == BookingStatus.CONFIRMED || it.status == BookingStatus.COMPLETED }
+    val milestones = listOf(5 to "High Five", 10 to "Perfect Ten", 25 to "Quarter Century",
+        50 to "Golden Fifty", 100 to "Century Booker", 250 to "Turf Legend")
+    val bookingBadges = milestones.map { (count, name) ->
+        Achievement("bookings_$count", name, "Confirm $count bookings", approved, count)
+    }
     return UserStats(all, months, streak, listOf(
         Achievement("first_booking", "First Booking", "Confirm a booking", approved, 1),
         Achievement("weekend_warrior", "Weekend Warrior", "Play 10 weekend matches", sessions.count { it.date.dayOfWeek.value >= 6 }, 10),
@@ -78,5 +83,5 @@ fun playingStats(bookings: List<Booking>, now: LocalDateTime = LocalDateTime.now
         Achievement("team_captain", "Team Captain", "Bring 10 guests", all.guests, 10),
         Achievement("regular_player", "Regular Player", "Play 50 matches", all.matches, 50),
         Achievement("club_100", "100 Match Club", "Play 100 matches", all.matches, 100)
-    ))
+    ) + bookingBadges)
 }

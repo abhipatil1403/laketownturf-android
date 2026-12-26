@@ -56,9 +56,22 @@ class ActivityReceiptTest {
 
     @Test fun badgeThresholdsAndEmptyHistory() {
         val stats = playingStats(List(10) { paid.copy(guests = listOf(Guest("Guest"))) }, now)
-        assertEquals(setOf("first_booking", "weekend_warrior", "early_bird", "team_captain"),
+        assertEquals(setOf("first_booking", "weekend_warrior", "early_bird", "team_captain", "bookings_5", "bookings_10"),
             stats.unlockedBadges.map { it.asset }.toSet())
         assertEquals(0, playingStats(emptyList(), now).unlockedBadges.size)
-        assertEquals(7, playingStats(emptyList(), now).badges.size)
+        assertEquals(13, playingStats(emptyList(), now).badges.size)
+    }
+
+    @Test fun bookingMilestonesCountApprovedReservationsIncludingUpcomingSlots() {
+        val excluded = listOf(paid.copy(status = BookingStatus.CANCELLED),
+            paid.copy(status = BookingStatus.PENDING_VERIFICATION))
+        for (target in listOf(5, 10, 25, 50, 100, 250)) {
+            val before = List(target - 1) { paid.copy(bookingId = "upcoming$it", date = "2026-02-01") } + excluded
+            val key = "bookings_$target"
+            assertFalse(playingStats(before, now).badges.single { it.asset == key }.unlocked)
+            val after = playingStats(before + paid.copy(status = BookingStatus.COMPLETED), now)
+            assertTrue(after.badges.single { it.asset == key }.unlocked)
+            assertEquals(1, after.totalMatches)
+        }
     }
 }

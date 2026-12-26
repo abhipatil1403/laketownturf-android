@@ -20,10 +20,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import com.example.laketownturf.utils.canIssueReceipt
-import com.example.laketownturf.utils.PdfReceiptGenerator
-import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -339,33 +336,12 @@ fun BookingCard(
             if (isConfirmed || booking.status == BookingStatus.COMPLETED) {
                 Spacer(modifier = Modifier.height(16.dp))
                 val context = androidx.compose.ui.platform.LocalContext.current
-                val scope = rememberCoroutineScope()
-                var generating by remember(booking.razorpayPaymentId) { mutableStateOf(false) }
                 if (booking.canIssueReceipt()) {
-                    LTTButton(
-                        text = if (generating) "Preparing receipt" else "Open receipt",
-                        isLoading = generating,
-                        onClick = {
-                            generating = true
-                            scope.launch {
-                                try {
-                                    val uri = PdfReceiptGenerator.generateAndGetUri(context, booking)
-                                    val intent = android.content.Intent(android.content.Intent.ACTION_VIEW).apply {
-                                        setDataAndType(uri, "application/pdf")
-                                        flags = android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
-                                    }
-                                    context.startActivity(android.content.Intent.createChooser(intent, "Open receipt"))
-                                } catch (e: kotlinx.coroutines.CancellationException) {
-                                    throw e
-                                } catch (e: Exception) {
-                                    android.widget.Toast.makeText(context, "Could not verify the paid booking. Check your connection or contact the turf admin.", android.widget.Toast.LENGTH_LONG).show()
-                                } finally {
-                                    generating = false
-                                }
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                    var preview by androidx.compose.runtime.saveable.rememberSaveable(booking.razorpayPaymentId) {
+                        mutableStateOf(false)
+                    }
+                    LTTButton(text = "View receipt", onClick = { preview = true }, modifier = Modifier.fillMaxWidth())
+                    if (preview) ReceiptPreview(booking) { preview = false }
                     Spacer(Modifier.height(8.dp))
                 }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
