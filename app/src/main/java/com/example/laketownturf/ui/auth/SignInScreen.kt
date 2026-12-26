@@ -21,6 +21,10 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.*
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import com.example.laketownturf.R
 import com.example.laketownturf.ui.components.*
 
@@ -43,13 +47,18 @@ fun SignInScreen(viewModel: SignInViewModel, onSignInSuccess: (SignInResult) -> 
         viewModel.clearError()
         mode = next
     }
-    fun back() = switch(if (mode == AccessMode.SIGN_IN) null else AccessMode.SIGN_IN)
+    fun back() {
+        if (state.retryProfile) {
+            viewModel.useAnotherAccount()
+            password = ""
+        } else switch(if (mode == AccessMode.SIGN_IN) null else AccessMode.SIGN_IN)
+    }
     BackHandler(enabled = mode != null) { back() }
     LaunchedEffect(state.signInResult) {
         state.signInResult?.let { password = ""; onSignInSuccess(it) }
     }
 
-    Crossfade(targetState = mode == null, label = "Player access") { landing ->
+    Crossfade(targetState = mode == null, label = "Authentication") { landing ->
         if (landing) {
             TurfLanding { switch(AccessMode.SIGN_IN) }
         } else {
@@ -64,33 +73,36 @@ fun SignInScreen(viewModel: SignInViewModel, onSignInSuccess: (SignInResult) -> 
                 Column(Modifier.widthIn(max = 500.dp).fillMaxSize()
                     .verticalScroll(rememberScrollState()).padding(horizontal = 22.dp, vertical = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = { back() }, enabled = !busy) {
+                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        IconButton(onClick = { back() }, enabled = !busy, modifier = Modifier.align(Alignment.CenterStart)) {
                             Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back")
                         }
-                        Text("Lake Town Turf", style = MaterialTheme.typography.titleMedium)
+                        Text("Lake Town Turf", style = MaterialTheme.typography.titleMedium, color = cs.onSurfaceVariant)
                     }
-                    TurfHeader(when (screen) {
-                        AccessMode.SIGN_IN -> "Welcome back"
-                        AccessMode.CREATE -> "Join the squad"
-                        AccessMode.RESET -> "Reset password"
-                    }, "PLAYER ACCESS")
-                    if (!reset) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            listOf(AccessMode.SIGN_IN, AccessMode.CREATE).forEach { option ->
-                                val selected = option == screen
-                                Surface(selected = selected, onClick = { if (!selected) switch(option) },
-                                    enabled = !busy, modifier = Modifier.weight(1f),
-                                    shape = MaterialTheme.shapes.medium,
-                                    color = if (selected) cs.primaryContainer else cs.surface,
-                                    contentColor = if (selected) cs.onPrimaryContainer else cs.onSurfaceVariant) {
-                                    Box(Modifier.heightIn(min = 48.dp).padding(6.dp), contentAlignment = Alignment.Center) {
-                                        Text(if (option == AccessMode.CREATE) "Create account" else "Sign in",
-                                            style = MaterialTheme.typography.labelLarge)
-                                    }
-                                }
-                            }
+                    val retrying = state.retryProfile || state.pending == AuthAction.PROFILE
+                    Text(
+                        when {
+                            retrying -> "Your profile"
+                            create -> "Create account"
+                            reset -> "Reset password"
+                            else -> "Sign in"
+                        },
+                        modifier = Modifier.padding(top = 14.dp, bottom = 6.dp),
+                        style = MaterialTheme.typography.headlineLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+                    if (retrying) {
+                        Text(state.error ?: "Loading your player profile…", style = MaterialTheme.typography.bodyLarge)
+                        Button(onClick = viewModel::retryProfile, enabled = !busy, shape = MaterialTheme.shapes.medium,
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp)) {
+                            ActionLabel("Try again", busy)
                         }
+                        TextButton(onClick = { back() }, enabled = !busy, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                            Text("Use another account")
+                        }
+                        return@Column
+                    }
+                    if (!reset) {
                         OutlinedButton(onClick = {
                             focus.clearFocus()
                             password = ""
@@ -98,7 +110,11 @@ fun SignInScreen(viewModel: SignInViewModel, onSignInSuccess: (SignInResult) -> 
                             viewModel.signInWithGoogle(context)
                         }, enabled = !busy, shape = MaterialTheme.shapes.medium,
                             modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp)) {
-                            Image(painterResource(R.drawable.ic_google_logo), null, Modifier.size(22.dp))
+                            if (state.pending == AuthAction.GOOGLE) {
+                                CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp, color = cs.primary)
+                            } else {
+                                Image(painterResource(R.drawable.ic_google_logo), null, Modifier.size(22.dp))
+                            }
                             Spacer(Modifier.width(12.dp))
                             Text("Continue with Google", color = cs.onSurface)
                         }
@@ -111,9 +127,6 @@ fun SignInScreen(viewModel: SignInViewModel, onSignInSuccess: (SignInResult) -> 
                     } else {
                         Text("Enter your account email to request a password reset link.")
                     }
-                    if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-                    state.error?.let { Text(it, color = cs.error, style = MaterialTheme.typography.bodyMedium) }
-                    state.notice?.let { Text(it, color = cs.primary, style = MaterialTheme.typography.bodyMedium) }
                     LTTTextField(email, { email = it; viewModel.clearError() }, "Email address",
                         keyboardType = KeyboardType.Email, enabled = !busy,
                         imeAction = if (reset) ImeAction.Done else ImeAction.Next,
@@ -136,17 +149,43 @@ fun SignInScreen(viewModel: SignInViewModel, onSignInSuccess: (SignInResult) -> 
                                 modifier = Modifier.align(Alignment.End)) { Text("Forgot password?") }
                         }
                     }
+                    val feedback = state.error ?: state.notice
+                    if (feedback != null) {
+                        Text(feedback, color = if (state.error != null) cs.error else cs.primary,
+                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                            style = MaterialTheme.typography.bodyMedium)
+                    }
                     Button(onClick = { submit() }, enabled = !busy, shape = MaterialTheme.shapes.medium,
                         modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp)) {
-                        Text(when (screen) {
+                        ActionLabel(when (screen) {
                             AccessMode.CREATE -> "Create account"
                             AccessMode.SIGN_IN -> "Sign in"
                             AccessMode.RESET -> "Send reset link"
+                        }, state.pending == AuthAction.EMAIL)
+                    }
+                    TextButton(
+                        onClick = { switch(if (create || reset) AccessMode.SIGN_IN else AccessMode.CREATE) },
+                        enabled = !busy, modifier = Modifier.align(Alignment.CenterHorizontally)
+                    ) {
+                        Text(when {
+                            reset -> "Back to sign in"
+                            create -> "Already registered? Sign in"
+                            else -> "New here? Create account"
                         })
                     }
-                    if (reset) TextButton(onClick = { back() }, enabled = !busy) { Text("Back to sign in") }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun ActionLabel(label: String, loading: Boolean) {
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        Text(label, modifier = Modifier.padding(horizontal = 24.dp))
+        if (loading) {
+            CircularProgressIndicator(Modifier.align(Alignment.CenterStart).size(18.dp),
+                strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onSurface)
         }
     }
 }
