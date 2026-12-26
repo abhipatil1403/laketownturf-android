@@ -10,10 +10,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
 
 private val LTTDarkColorScheme = darkColorScheme(
+    surfaceTint = Color.Transparent,
     primary = PrimaryGreen,
     onPrimary = TextOnPrimary,
     primaryContainer = GreenSurface,
-    onPrimaryContainer = GreenTint,
+    onPrimaryContainer = TextPrimary,
     secondary = AmberCTA,
     onSecondary = DarkNavyVariant,
     secondaryContainer = AmberDark,
@@ -35,7 +36,7 @@ private val LTTDarkColorScheme = darkColorScheme(
     onSurface = TextPrimary,
     surfaceVariant = CardBackgroundDark,
     onSurfaceVariant = TextSecondary,
-    outline = CardBorderDark,
+    outline = Color(0xFF70737D),
     outlineVariant = Divider,
 )
 

@@ -83,7 +83,6 @@ fun playingStats(bookings: List<Booking>, now: LocalDateTime = LocalDateTime.now
         Achievement("early_bird", "Early Bird", "Play 10 before noon", sessions.count { it.start.hour < 12 }, 10),
         Achievement("night_owl", "Night Owl", "Play 10 from 6 pm", sessions.count { it.start.hour >= 18 }, 10),
         Achievement("team_captain", "Team Captain", "Bring 10 guests", all.guests, 10),
-        Achievement("regular_player", "Regular Player", "Play 50 matches", all.matches, 50),
-        Achievement("club_100", "100 Match Club", "Play 100 matches", all.matches, 100)
+        Achievement("regular_player", "Regular Player", "Play 50 matches", all.matches, 50)
     ) + bookingBadges, now.toLocalDate(), sessions.groupBy { it.date }.mapValues { it.value.summary() })
 }

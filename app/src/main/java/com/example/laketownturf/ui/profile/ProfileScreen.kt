@@ -276,13 +276,17 @@ fun ProfileScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.Center
                     ) {
+                        Spacer(Modifier.width(48.dp))
                         Text(
+                            modifier = Modifier.weight(1f, fill = false),
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                            maxLines = 2,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                             text = user.name,
                             style = MaterialTheme.typography.headlineMedium,
                             fontWeight = FontWeight.ExtraBold,
                             color = cs.onBackground,
                         )
-                        Spacer(modifier = Modifier.width(8.dp))
                         IconButton(
                             onClick = viewModel::startEditing,
                         ) {

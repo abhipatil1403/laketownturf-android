@@ -55,7 +55,13 @@ class BookingRepository {
             var currentBookings = mapOf<String, Booking>()
             var currentWaitlists = mapOf<String, List<String>>()
 
+            // Never publish a free slot before all three initial snapshots arrive.
+            var pricesReady = false
+            var bookingsReady = false
+            var waitlistsReady = false
+            var last: List<Slot>? = null
             fun emitFinalSlots() {
+                if (!pricesReady || !bookingsReady || !waitlistsReady) return
                 val finalSlots = virtualSlots.map { vSlot ->
                     val override = currentOverrides[vSlot.slotId]
                     val booking = currentBookings[vSlot.slotId]
@@ -68,7 +74,10 @@ class BookingRepository {
                         waitlistUsers = waitlistUsers
                     )
                 }
-                trySend(Result.success(finalSlots))
+                if (finalSlots != last) {
+                    last = finalSlots
+                    trySend(Result.success(finalSlots))
+                }
             }
 
             // 2. Fetch Overrides
@@ -79,25 +88,28 @@ class BookingRepository {
                     return@addSnapshotListener
                 }
                 currentOverrides = snapshot?.toObjects(Slot::class.java)?.associateBy { it.slotId } ?: emptyMap()
+                pricesReady = true
                 emitFinalSlots()
             }
 
             // 3. Fetch Bookings
             val bookingsReg = bookingsCollection.whereEqualTo("date", dateStr).addSnapshotListener { snapshot, error ->
                 if (error != null) {
-                    // Silently close on PERMISSION_DENIED (e.g. after logout)
+                    trySend(Result.failure(error))
                     close()
                     return@addSnapshotListener
                 }
                 currentBookings = snapshot?.toObjects(Booking::class.java)
                     ?.filter { it.status != com.example.laketownturf.data.model.BookingStatus.CANCELLED }
                     ?.associateBy { it.slotId } ?: emptyMap()
+                bookingsReady = true
                 emitFinalSlots()
             }
 
             // 4. Fetch Waitlists
             val waitlistsReg = waitlistsCollection.whereEqualTo("date", dateStr).addSnapshotListener { snapshot, error ->
                 if (error != null) {
+                    trySend(Result.failure(error))
                     close()
                     return@addSnapshotListener
                 }
@@ -110,6 +122,7 @@ class BookingRepository {
                     }
                 }
                 currentWaitlists = waitlistsMap
+                waitlistsReady = true
                 emitFinalSlots()
             }
 

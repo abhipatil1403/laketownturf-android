@@ -20,6 +20,18 @@ enum class ReceiptFormat(val label: String, val mime: String, val suffix: String
 }
 
 object PdfReceiptGenerator {
+    // Only cache the blank artwork. Every filled receipt still needs a fresh payment check.
+    @Volatile private var blank: Bitmap? = null
+    private fun template(context: Context): Bitmap = blank ?: synchronized(this) {
+        blank ?: context.assets.open("receipt.webp").use {
+            requireNotNull(BitmapFactory.decodeStream(it))
+        }.also { blank = it }
+    }
+    suspend fun warmTemplate(context: Context) = withContext(Dispatchers.IO) {
+        try { template(context) } catch (_: java.io.IOException) { /* retry on demand */ }
+        Unit
+    }
+
     suspend fun preview(context: Context, booking: Booking): Bitmap = withContext(Dispatchers.IO) {
         val auth = FirebaseAuth.getInstance()
         val uid = requireNotNull(auth.currentUser?.uid)
@@ -74,13 +86,13 @@ object PdfReceiptGenerator {
     }
 
     private fun draw(context: Context, canvas: Canvas, data: ReceiptData) {
-        val template = context.assets.open("receipt.webp").use { requireNotNull(BitmapFactory.decodeStream(it)) }
+        val template = template(context)
         canvas.drawBitmap(template, null, Rect(0, 0, 1456, 1080), Paint(Paint.FILTER_BITMAP_FLAG))
         val pen = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            typeface = Typeface.create("sans-serif", Typeface.BOLD)
             color = Color.rgb(27, 43, 67)
         }
-        fun field(text: String, x: Int, baseline: Int, right: Int, size: Int = 34) {
+        fun field(text: String, x: Int, baseline: Int, right: Int, size: Int = 36) {
             val clean = text.replace(Regex("\\s+"), " ").trim()
             pen.textSize = size.toFloat()
             val width = pen.measureText(clean)
@@ -91,7 +103,14 @@ object PdfReceiptGenerator {
         field(data.issued, 1110, 340, 1392)
         field(data.name, 210, 498, 1375, 38)
         field(data.flat, 236, 606, 486)
-        field(data.purpose, 611, 606, 1378)
+        field(data.purpose, 611, 606, 910)
+        // The original template has one long "For" line. Give time its own labelled field.
+        pen.color = Color.WHITE
+        canvas.drawRect(923f, 563f, 1058f, 634f, pen)
+        pen.color = Color.rgb(0, 105, 134)
+        field("Timing", 932, 619, 1050, 36)
+        pen.color = Color.rgb(27, 43, 67)
+        field(data.timing, 1064, 606, 1380, 34)
         pen.textSize = 33f
         val count = pen.breakText(data.words, true, 945f, null)
         val split = if (count == data.words.length) count else data.words.lastIndexOf(' ', count).coerceAtLeast(0)

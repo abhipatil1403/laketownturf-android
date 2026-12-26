@@ -28,9 +28,9 @@ jobs:
           apk=app/build/outputs/apk/debug/app-debug.apk
           "$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)/apksigner" verify --print-certs "$apk"
           sha256sum "$apk"
-          unzip -p "$apk" assets/receipt.webp | sha256sum -c <(echo "e231080e1e6eebdcbd01131288941a13b0684e22b1250cfe7209c1c5589cf2fc  -")
+          unzip -p "$apk" assets/receipt.webp | cmp - app/src/main/assets/receipt.webp
           unzip -p "$apk" assets/turf_hero.webp | sha256sum -c <(echo "8c2daa581b90264055f620f6f91be401ec847933d476d715a648fdbfe5fcd6c5  -")
-          for badge in first_booking weekend_warrior early_bird night_owl team_captain regular_player club_100; do
+          for badge in first_booking weekend_warrior early_bird night_owl team_captain regular_player bookings_5 bookings_10 bookings_25 bookings_50 bookings_100 bookings_250; do
             unzip -p "$apk" "assets/badges/$badge.webp" | cmp - "app/src/main/assets/badges/$badge.webp"
           done
           # Ephemeral runner keys cannot authenticate against our Android OAuth client.

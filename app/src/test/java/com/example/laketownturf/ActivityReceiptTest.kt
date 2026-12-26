@@ -21,6 +21,7 @@ class ActivityReceiptTest {
         assertEquals("pay_test", data.number)
         assertEquals("01 Jan 2026", data.issued)
         assertTrue(data.purpose.contains("10 Jan 2026"))
+        assertEquals("7:00 AM – 8:30 AM", data.timing)
         assertEquals("325.50", data.amount)
         assertEquals("Three Hundred Twenty Five Rupees and Fifty Paise Only", data.words)
         assertEquals("One Lakh One Thousand One Rupees Only", receiptData(paid.copy(amount = 101001.0), player).words)
@@ -71,7 +72,7 @@ class ActivityReceiptTest {
         assertEquals(setOf("first_booking", "weekend_warrior", "early_bird", "team_captain", "bookings_5", "bookings_10"),
             stats.unlockedBadges.map { it.asset }.toSet())
         assertEquals(0, playingStats(emptyList(), now).unlockedBadges.size)
-        assertEquals(13, playingStats(emptyList(), now).badges.size)
+        assertEquals(12, playingStats(emptyList(), now).badges.size)
     }
 
     @Test fun bookingMilestonesCountApprovedReservationsIncludingUpcomingSlots() {

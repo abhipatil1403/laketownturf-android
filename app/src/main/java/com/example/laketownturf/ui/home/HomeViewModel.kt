@@ -72,7 +72,25 @@ class HomeViewModel(
     private var lastBookingAttemptTime: Long = 0L
 
     private var currentSettings: com.example.laketownturf.data.repository.AppSettings? = null
-    private var validBookingsCache: List<Booking> = emptyList()
+    private data class Preferences(val dates: Set<String>, val time: String?, val day: String?, val period: String)
+    private var preferences: Preferences? = null
+    private fun period(time: String) = when (time.substringBefore(":").toInt()) {
+        in 0..11 -> "Morning"
+        in 12..16 -> "Afternoon"
+        else -> "Evening"
+    }
+
+    private fun preferencesFor(bookings: List<Booking>): Preferences? {
+        val valid = bookings.filter {
+            it.status in listOf(com.example.laketownturf.data.model.BookingStatus.CONFIRMED,
+                com.example.laketownturf.data.model.BookingStatus.COMPLETED) &&
+                runCatching { LocalDate.parse(it.date); java.time.LocalTime.parse(it.startTime) }.isSuccess
+        }
+        if (valid.isEmpty()) return null
+        fun favourite(key: (Booking) -> String) = valid.groupingBy(key).eachCount().maxByOrNull { it.value }?.key
+        return Preferences(valid.map { it.date }.toSet(), favourite { it.startTime },
+            favourite { LocalDate.parse(it.date).dayOfWeek.name }, favourite { period(it.startTime) } ?: "Evening")
+    }
 
     init {
         val uid = authRepository.currentUser?.uid
@@ -82,7 +100,9 @@ class HomeViewModel(
             viewModelScope.launch {
                 bookingRepository.getUserBookingsFlow(uid).collect { result ->
                     val bookings = result.getOrNull() ?: emptyList()
-                    validBookingsCache = bookings.filter { it.status == com.example.laketownturf.data.model.BookingStatus.CONFIRMED || it.status == com.example.laketownturf.data.model.BookingStatus.COMPLETED }
+                    preferences = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                        preferencesFor(bookings)
+                    }
                     if (_uiState.value.slots.isNotEmpty()) {
                         calculateRecommendation(_uiState.value.slots)
                     }
@@ -186,6 +206,7 @@ class HomeViewModel(
     }
 
     fun onDateSelected(date: LocalDate) {
+        if (date == _uiState.value.selectedDate && fetchJob?.isActive == true) return
         val settings = currentSettings
         val isMaintenance = settings?.isMaintenanceActiveForDate(date) ?: false
         val msg = if (isMaintenance) settings.maintenanceMessage else null
@@ -205,10 +226,11 @@ class HomeViewModel(
     private fun fetchSlotsForDate(date: LocalDate) {
         val dateStr = date.format(DateTimeFormatter.ISO_LOCAL_DATE)
         fetchJob?.cancel()
-        _uiState.update { it.copy(isLoading = true, selectedDate = date, error = null, recommendedSlot = null, recommendationReason = null) }
+        _uiState.update { it.copy(isLoading = true, slots = emptyList(), selectedDate = date, error = null, recommendedSlot = null, recommendationReason = null) }
 
         fetchJob = viewModelScope.launch {
             bookingRepository.getSlotsForDateFlow(dateStr).collect { result ->
+                if (_uiState.value.selectedDate != date) return@collect
                 result.fold(
                     onSuccess = { slots ->
                         _uiState.update { it.copy(slots = slots, isLoading = false) }
@@ -224,51 +246,21 @@ class HomeViewModel(
     }
 
     private fun calculateRecommendation(slots: List<Slot>) {
-        val validBookings = validBookingsCache.filter { booking ->
-            runCatching {
-                LocalDate.parse(booking.date)
-                java.time.LocalTime.parse(booking.startTime)
-            }.isSuccess
-        }
-        if (validBookings.isEmpty()) {
+        val prefs = preferences
+        if (prefs == null || _uiState.value.selectedDate.toString() in prefs.dates) {
             _uiState.update { it.copy(recommendedSlot = null, recommendationReason = null) }
             return
         }
-        
-        // Hide recommendation if the user already has a booking on this date
-        val selectedDateStr = _uiState.value.selectedDate.format(DateTimeFormatter.ISO_LOCAL_DATE)
-        if (validBookings.any { it.date == selectedDateStr }) {
-            _uiState.update { it.copy(recommendedSlot = null, recommendationReason = null) }
-            return
-        }
-        
         val availableSlots = slots.filter { !it.isBooked && !it.isPast() }.sortedBy { it.startTime }
         if (availableSlots.isEmpty()) {
             _uiState.update { it.copy(recommendedSlot = null, recommendationReason = null) }
             return
         }
         
-        // Find most frequent properties
-        val timeFreq = validBookings.groupingBy { it.startTime }.eachCount()
-        val favTime = timeFreq.maxByOrNull { it.value }?.key
+        val favTime = prefs.time
+        val isFavDay = _uiState.value.selectedDate.dayOfWeek.name == prefs.day
+        val favPeriod = prefs.period
 
-        val dayFreq = validBookings.groupingBy { java.time.LocalDate.parse(it.date).dayOfWeek.name }.eachCount()
-        val favDay = dayFreq.maxByOrNull { it.value }?.key
-        
-        val todayName = _uiState.value.selectedDate.dayOfWeek.name
-        val isFavDay = todayName == favDay
-        
-        // Determine preferred period (Morning: <12, Afternoon: 12-17, Evening: >=17)
-        val periodFreq = validBookings.groupingBy { 
-            val hour = it.startTime.substringBefore(":").toInt()
-            when {
-                hour < 12 -> "Morning"
-                hour < 17 -> "Afternoon"
-                else -> "Evening"
-            }
-        }.eachCount()
-        val favPeriod = periodFreq.maxByOrNull { it.value }?.key ?: "Evening"
-        
         // Priority 1: Exact favorite time match
         if (favTime != null) {
             val matchingSlot = availableSlots.find { it.startTime == favTime }
@@ -280,16 +272,7 @@ class HomeViewModel(
         }
         
         // Priority 2: Preferred period match
-        val periodSlots = availableSlots.filter { 
-            val hour = it.startTime.substringBefore(":").toInt()
-            val period = when {
-                hour < 12 -> "Morning"
-                hour < 17 -> "Afternoon"
-                else -> "Evening"
-            }
-            period == favPeriod
-        }
-        
+        val periodSlots = availableSlots.filter { period(it.startTime) == favPeriod }
         if (periodSlots.isNotEmpty()) {
             val matchingSlot = periodSlots.first()
             val reason = "The first opening in your usual ${favPeriod.lowercase()} window."

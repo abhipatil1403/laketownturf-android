@@ -36,7 +36,7 @@ import com.example.laketownturf.theme.*
 fun TurfLanding(onStart: () -> Unit) {
     val reveal = remember { Animatable(0f) }
     LaunchedEffect(Unit) { reveal.animateTo(1f, tween(680)) }
-    val night = Color(0xFF041A13)
+    val night = Color(0xFF0C0D10)
     Box(Modifier.fillMaxSize().background(night)) {
         Box(Modifier.matchParentSize().graphicsLayer {
             scaleX = 1f + .055f * (1 - reveal.value)
@@ -55,16 +55,16 @@ fun TurfLanding(onStart: () -> Unit) {
             Column(Modifier.widthIn(max = 560.dp).fillMaxWidth().verticalScroll(rememberScrollState())
                 .heightIn(min = available).padding(horizontal = 24.dp, vertical = 24.dp),
                 verticalArrangement = Arrangement.SpaceBetween) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Image(painterResource(R.drawable.logo), null, Modifier.size(44.dp))
-                    Spacer(Modifier.width(10.dp))
+                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Image(painterResource(R.drawable.logo), null, Modifier.size(68.dp))
+                    Spacer(Modifier.height(8.dp))
                     Text("Lake Town Turf", style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold, color = Color.White)
                 }
-                Column(Modifier.padding(top = 100.dp).graphicsLayer {
+                Column(Modifier.fillMaxWidth().padding(top = 76.dp).graphicsLayer {
                     translationY = (1f - reveal.value) * 24.dp.toPx()
                     alpha = .45f + .55f * reveal.value
-                }) {
+                }, horizontalAlignment = Alignment.CenterHorizontally) {
                     val title = MaterialTheme.typography.displayLarge.copy(
                         fontSize = if (available < 650.dp) 43.sp else 50.sp,
                         lineHeight = if (available < 650.dp) 48.sp else 55.sp, letterSpacing = (-1.8).sp)
@@ -72,8 +72,8 @@ fun TurfLanding(onStart: () -> Unit) {
                     Text("Your turf.", style = title, color = PrimaryGreen)
                     Spacer(Modifier.height(12.dp))
                     Text("Pick a slot, invite your team and meet on the pitch.",
-                        style = MaterialTheme.typography.bodyLarge, color = Color(0xFFDCECE3),
-                        modifier = Modifier.widthIn(max = 330.dp))
+                        style = MaterialTheme.typography.bodyLarge, color = Color(0xFFE1E2E5),
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.widthIn(max = 330.dp))
                     Spacer(Modifier.height(28.dp))
                     Button(onClick = onStart, modifier = Modifier.fillMaxWidth().heightIn(min = 62.dp),
                         shape = MaterialTheme.shapes.large,
@@ -96,7 +96,7 @@ private fun PitchArtwork() {
         val h = w * 1.55f
         val line = Color(0xFFBCFFDB).copy(alpha = .67f)
         val stroke = Stroke(1.5.dp.toPx())
-        drawRect(Brush.radialGradient(listOf(Color(0xFF168958), Color(0xFF03291E)), pitch, w))
+        drawRect(Brush.radialGradient(listOf(Color(0xFF46494E), Color(0xFF141519)), pitch, w))
         rotate(-24f, pitch) {
             for (i in -8..8 step 2) {
                 drawRect(Color.White.copy(alpha = .045f), pitch + Offset(-w, h * i / 12), Size(w * 2, h / 12))
