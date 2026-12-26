@@ -1,5 +1,8 @@
 package com.example.laketownturf
 
+import com.example.laketownturf.navigation.LaunchSession
+import com.example.laketownturf.navigation.readLocalSession
+import kotlinx.coroutines.withContext
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -67,6 +70,14 @@ class MainActivity : ComponentActivity(), PaymentResultWithDataListener {
             repeatOnLifecycle(Lifecycle.State.STARTED) { TurfClock.runWhileVisible() }
         }
         enableEdgeToEdge()
+        lifecycleScope.launch {
+            val session = withContext(Dispatchers.IO) { readLocalSession() }
+            (application as LakeTownTurfApp).themeReady.await()
+            showApp(session)
+        }
+    }
+
+    private fun showApp(session: LaunchSession) {
         setContent {
             val isDark by ThemePreference.isDarkMode.collectAsState()
 
@@ -76,7 +87,7 @@ class MainActivity : ComponentActivity(), PaymentResultWithDataListener {
                     color = MaterialTheme.colorScheme.background,
                 ) {
                     AppNavigation(
-                        themeReady = (application as LakeTownTurfApp).themeReady,
+                        initial = session,
                         onRouteReady = { awaitingRoute = false },
                         pendingLink = pendingLink,
                         consumeLink = { pendingLink = null },
