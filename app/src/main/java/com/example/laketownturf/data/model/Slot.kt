@@ -1,5 +1,7 @@
 package com.example.laketownturf.data.model
 
+import com.example.laketownturf.utils.TurfClock
+
 data class Slot(
     val slotId: String = "",
     val date: String = "", // Format: YYYY-MM-DD
@@ -10,12 +12,12 @@ data class Slot(
     val price: Double = 500.0,
     val waitlistUsers: List<String> = emptyList()
 ) {
-    fun isPast(): Boolean {
+    fun isPast(now: java.time.LocalDateTime = TurfClock.now()): Boolean {
         try {
             val dateObj = java.time.LocalDate.parse(date)
             val timeObj = java.time.LocalTime.parse(startTime)
             val slotDateTime = java.time.LocalDateTime.of(dateObj, timeObj)
-            return slotDateTime.isBefore(java.time.LocalDateTime.now())
+            return !slotDateTime.isAfter(now)
         } catch (e: Exception) {
             return true
         }

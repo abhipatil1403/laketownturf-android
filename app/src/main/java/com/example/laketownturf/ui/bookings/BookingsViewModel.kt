@@ -1,5 +1,7 @@
 package com.example.laketownturf.ui.bookings
 
+import com.example.laketownturf.utils.TurfClock
+import com.example.laketownturf.utils.cancellationDeadline
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.laketownturf.data.model.Booking
@@ -33,7 +35,7 @@ class BookingsViewModel(
         fetchUserBookings()
     }
 
-    fun fetchUserBookings() {
+    private fun fetchUserBookings() {
         val uid = authRepository.currentUser?.uid
         if (uid == null) {
             _uiState.update { it.copy(isLoading = false, error = "User not logged in") }
@@ -71,6 +73,11 @@ class BookingsViewModel(
     }
 
     fun cancelBooking(booking: Booking) {
+        val current = _uiState.value.bookings.find { it.bookingId == booking.bookingId }
+        if (current != booking || booking.cancellationDeadline()?.isAfter(TurfClock.now()) != true) {
+            _uiState.update { it.copy(cancelError = "This booking can no longer be cancelled.") }
+            return
+        }
         viewModelScope.launch {
             _uiState.update { it.copy(isCancelling = true, cancelError = null) }
             val result = bookingRepository.cancelBooking(booking)

@@ -97,7 +97,7 @@ private fun ActivityChart(stats: UserStats) {
     val start = months.first().atDay(1)
     val end = minOf(lastMonth.atEndOfMonth(), stats.today)
     val days = stats.daily.filterKeys { it in start..end }
-    var picked by rememberSaveable(page) { mutableStateOf<String?>(null) }
+    var picked by rememberSaveable(page, stats.today) { mutableStateOf<String?>(null) }
     val selected = picked?.let { LocalDate.parse(it) }?.takeIf { it in start..end }
         ?: days.keys.maxOrNull() ?: end
     val detail = days[selected]

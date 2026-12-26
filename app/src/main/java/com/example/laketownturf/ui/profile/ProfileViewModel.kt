@@ -1,5 +1,9 @@
 package com.example.laketownturf.ui.profile
 
+import com.example.laketownturf.utils.TurfClock
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.laketownturf.data.model.User
@@ -48,23 +52,27 @@ class ProfileViewModel(
         val photoUrl = currentUser.photoUrl?.toString()
         
         viewModelScope.launch {
-            bookingRepository.getUserBookingsFlow(uid).collect { result ->
-                result.onSuccess { bookings ->
-                    val stats = playingStats(bookings)
+            // Recompute when a slot finishes or the date changes, without re-reading Firestore.
+            combine(bookingRepository.getUserBookingsFlow(uid), TurfClock.minutes) { result, minute ->
+                withContext(Dispatchers.Default) {
+                    result.map { bookings -> playingStats(bookings, minute) }
+                }
+            }.collect { result ->
+                result.onSuccess { stats ->
                     _uiState.update { it.copy(stats = stats, loadingStats = false, statsFailed = false) }
                 }.onFailure {
                     _uiState.update { it.copy(loadingStats = false, statsFailed = true) }
                 }
             }
         }
-        
+
         viewModelScope.launch {
             userRepository.observeUser(uid).collect { user ->
                 _uiState.update {
                     it.copy(
                         user = user,
                         isLoading = false,
-                        editName = user?.name ?: "",
+                        editName = if (it.isEditing) it.editName else user?.name ?: "",
                         photoUrl = photoUrl,
                         savedPlayers = user?.savedPlayers ?: emptyList()
                     )

@@ -84,8 +84,11 @@ fun HomeScreen(
         }
     }
     
-    LaunchedEffect(uiState.isMaintenanceActive) {
-        if (uiState.isMaintenanceActive) {
+    LaunchedEffect(uiState.minute, uiState.slots, uiState.isMaintenanceActive, selectedSlotToBook, uiState.isBooking) {
+        val selected = selectedSlotToBook ?: return@LaunchedEffect
+        val live = uiState.slots.find { it.slotId == selected.slotId }
+        if (!uiState.isBooking && (uiState.isMaintenanceActive || selected.isPast(uiState.minute) ||
+                live == null || live.isBooked || live.price != selected.price)) {
             selectedSlotToBook = null
         }
     }
@@ -211,19 +214,13 @@ fun HomeScreen(
         val ordered = remember(uiState.slots, pick?.slotId) {
             uiState.slots.sortedByDescending { it.slotId == pick?.slotId }
         }
-        var minute by remember { mutableLongStateOf(System.currentTimeMillis() / 60000) }
-        LaunchedEffect(Unit) {
-            while (true) {
-                kotlinx.coroutines.delay(60001 - System.currentTimeMillis() % 60000)
-                minute = System.currentTimeMillis() / 60000
-            }
-        }
+        val minute = uiState.minute
         Column(Modifier.fillMaxSize().padding(padding)) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
                 Text(uiState.selectedDate.format(DateTimeFormatter.ofPattern("EEEE, d MMMM")),
                     style = MaterialTheme.typography.titleMedium, color = cs.onBackground)
                 Spacer(Modifier.height(10.dp))
-                DateSelector(uiState.selectedDate, viewModel::onDateSelected)
+                DateSelector(minute.toLocalDate(), uiState.selectedDate, viewModel::onDateSelected)
             }
             val listState = remember(uiState.selectedDate) { androidx.compose.foundation.lazy.LazyListState() }
             LazyColumn(
@@ -285,7 +282,7 @@ fun HomeScreen(
                         items(ordered, key = { it.slotId }) { slot ->
                             SlotCard(
                                 slot = slot,
-                                isPast = remember(slot.date, slot.startTime, minute) { slot.isPast() },
+                                isPast = remember(slot.date, slot.startTime, minute) { slot.isPast(minute) },
                                 recommendation = uiState.recommendationReason.takeIf { slot.slotId == pick?.slotId },
                                 currentUserId = uiState.currentUserId,
                                 isTogglingWaitlist = uiState.togglingWaitlistForSlotId == slot.slotId,
@@ -658,10 +655,10 @@ fun BookingDetailsSheet(
 
 @Composable
 fun DateSelector(
+    today: LocalDate,
     selectedDate: LocalDate,
     onDateSelected: (LocalDate) -> Unit
 ) {
-    val today = LocalDate.now()
     val dates = remember(today) { List(7) { today.plusDays(it.toLong()) } }
     val dayFormatter = remember { DateTimeFormatter.ofPattern("EEE") }
     val dateFormatter = remember { DateTimeFormatter.ofPattern("dd") }
@@ -715,7 +712,7 @@ fun SlotCard(
     val accent = if (featured) PrimaryGreen else cs.primary
     val ink = if (featured) Color.White else cs.onSurface
     val panel = if (featured) Modifier.background(
-        Brush.linearGradient(listOf(Color(0xFF232429), Color(0xFF303238)))
+        Brush.linearGradient(listOf(Color(0xFF073D30), Color(0xFF006044), Color(0xFF087451)))
     ) else Modifier
     Surface(
         modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large)
@@ -740,7 +737,7 @@ fun SlotCard(
             )
             if (featured) {
                 Text(recommendation.orEmpty(), Modifier.padding(top = 4.dp, bottom = 10.dp),
-                    color = Color(0xFFE3E4E8), style = MaterialTheme.typography.bodyMedium)
+                    color = Color(0xFFE1FFF0), style = MaterialTheme.typography.bodyMedium)
             }
             Spacer(Modifier.height(6.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
