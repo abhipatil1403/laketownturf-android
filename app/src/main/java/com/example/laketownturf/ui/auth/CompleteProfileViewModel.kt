@@ -41,7 +41,7 @@ class CompleteProfileViewModel(
     val uiState: StateFlow<CompleteProfileUiState> = _uiState.asStateFlow()
 
     init {
-        // Pre-fill name and email from Google account
+        // Email accounts can supply a name during profile setup.
         authRepository.currentUser?.let { user ->
             _uiState.update {
                 it.copy(
@@ -50,6 +50,10 @@ class CompleteProfileViewModel(
                 )
             }
         }
+    }
+
+    fun onNameChange(name: String) {
+        _uiState.update { it.copy(name = name, error = null) }
     }
 
     fun onPhoneChange(phone: String) {
@@ -84,6 +88,10 @@ class CompleteProfileViewModel(
     fun submitProfile() {
         val state = _uiState.value
         
+        if (state.name.isBlank()) {
+            _uiState.update { it.copy(error = "Enter your full name.") }
+            return
+        }
         if (state.phone.length != 10) {
             _uiState.update { it.copy(phoneError = "Enter a valid 10-digit phone number") }
             return
@@ -110,7 +118,7 @@ class CompleteProfileViewModel(
         viewModelScope.launch {
             val user = User(
                 uid = currentUser.uid,
-                name = state.name,
+                name = state.name.trim(),
                 email = state.email,
                 phone = "+91${state.phone}",
                 flatNo = if (state.type == UserType.SOCIETY) "${state.blockNo.trim()}-${state.flatNo.trim()}" else "N/A",

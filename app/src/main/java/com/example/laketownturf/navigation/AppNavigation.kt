@@ -6,6 +6,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.material3.Button
+import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -56,7 +63,7 @@ object Routes {
  * Determines the start destination based on auth state and user status.
  */
 @Composable
-fun AppNavigation() {
+fun AppNavigation(onPlayerReady: () -> Unit = {}) {
     val navController = rememberNavController()
     val authRepository = remember { AuthRepository() }
     val userRepository = remember { UserRepository() }
@@ -65,13 +72,19 @@ fun AppNavigation() {
     var startDestination by remember { mutableStateOf<String?>(null) }
     var isCheckingAuth by remember { mutableStateOf(true) }
 
-    LaunchedEffect(Unit) {
+    var retry by remember { mutableStateOf(0) }
+    var lookupFailed by remember { mutableStateOf(false) }
+    LaunchedEffect(retry) {
         val currentUser = authRepository.currentUser
         startDestination = if (currentUser == null) {
             Routes.SIGN_IN
         } else {
             // Check user status in Firestore
             val userResult = userRepository.getUser(currentUser.uid)
+            if (userResult.isFailure) {
+                lookupFailed = true
+                return@LaunchedEffect
+            }
             val user = userResult.getOrNull()
             when {
                 user == null -> Routes.COMPLETE_PROFILE
@@ -82,6 +95,15 @@ fun AppNavigation() {
         isCheckingAuth = false
     }
 
+    if (lookupFailed) {
+        Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("Could not load your player profile.")
+            Button(onClick = { lookupFailed = false; retry++ }) { Text("Try again") }
+            Button(onClick = { authRepository.signOut(); lookupFailed = false; retry++ }) { Text("Sign out") }
+        }
+        return
+    }
     if (isCheckingAuth || startDestination == null) {
         // Show nothing (or splash) while checking auth
         androidx.compose.foundation.layout.Box(
@@ -91,8 +113,9 @@ fun AppNavigation() {
     }
 
     // Global real-time observer to kick out revoked users or admit approved users instantly
-    LaunchedEffect(authRepository.currentUser?.uid) {
-        val uid = authRepository.currentUser?.uid
+    val session by remember { authRepository.observeAuthState() }.collectAsState(authRepository.currentUser)
+    LaunchedEffect(session?.uid) {
+        val uid = session?.uid
         if (uid != null) {
             try {
                 userRepository.observeUser(uid).collect { user ->
@@ -119,6 +142,7 @@ fun AppNavigation() {
         }
     }
 
+    val allowLaunchLinks = startDestination == Routes.HOME
     NavHost(
         navController = navController,
         startDestination = startDestination!!,
@@ -157,6 +181,12 @@ fun AppNavigation() {
 
             CompleteProfileScreen(
                 viewModel = completeProfileViewModel,
+                onSignOut = {
+                    authRepository.signOut()
+                    navController.navigate(Routes.SIGN_IN) {
+                        popUpTo(navController.graph.id) { inclusive = false }
+                    }
+                },
                 onProfileComplete = {
                     navController.navigate(Routes.PENDING) {
                         popUpTo(navController.graph.id) { inclusive = false }
@@ -239,13 +269,14 @@ fun AppNavigation() {
                 androidx.navigation.navArgument("date") { type = androidx.navigation.NavType.StringType; nullable = true; defaultValue = null },
                 androidx.navigation.navArgument("slotId") { type = androidx.navigation.NavType.StringType; nullable = true; defaultValue = null }
             ),
-            deepLinks = listOf(
+            deepLinks = if (!allowLaunchLinks) emptyList() else listOf(
                 navDeepLink { uriPattern = "laketownturf://home?date={date}&slotId={slotId}" },
                 navDeepLink { uriPattern = "laketownturf://invite?date={date}&slotId={slotId}" },
                 navDeepLink { uriPattern = "https://lake-town-turf-admin.netlify.app/home?date={date}&slotId={slotId}" },
                 navDeepLink { uriPattern = "https://lake-town-turf-admin.netlify.app/invite?date={date}&slotId={slotId}" }
             )
         ) { backStackEntry ->
+            LaunchedEffect(Unit) { onPlayerReady() }
             val date = backStackEntry.arguments?.getString("date")
             val slotId = backStackEntry.arguments?.getString("slotId")
             
@@ -261,7 +292,7 @@ fun AppNavigation() {
             arguments = listOf(
                 androidx.navigation.navArgument("bookingId") { type = androidx.navigation.NavType.StringType; nullable = true; defaultValue = null }
             ),
-            deepLinks = listOf(
+            deepLinks = if (!allowLaunchLinks) emptyList() else listOf(
                 navDeepLink { uriPattern = "laketownturf://bookings?bookingId={bookingId}" },
                 navDeepLink { uriPattern = "laketownturf://booking/{bookingId}" },
                 navDeepLink { uriPattern = "https://lake-town-turf-admin.netlify.app/bookings?bookingId={bookingId}" },
@@ -274,7 +305,7 @@ fun AppNavigation() {
 
         composable(
             Routes.PROFILE,
-            deepLinks = listOf(
+            deepLinks = if (!allowLaunchLinks) emptyList() else listOf(
                 navDeepLink { uriPattern = "laketownturf://profile" },
                 navDeepLink { uriPattern = "https://lake-town-turf-admin.netlify.app/profile" }
             )
