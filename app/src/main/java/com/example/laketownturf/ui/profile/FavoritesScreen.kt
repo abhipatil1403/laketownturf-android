@@ -67,7 +67,7 @@ fun FavoritesScreen(
                 items(uiState.savedPlayers) { player ->
                     Card(
                         modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(containerColor = cs.surfaceVariant.copy(alpha = 0.5f)),
+                        colors = CardDefaults.cardColors(containerColor = cs.surface),
                         shape = RoundedCornerShape(16.dp),
                         elevation = CardDefaults.cardElevation(0.dp)
                     ) {
@@ -106,7 +106,7 @@ fun FavoritesScreen(
                                 Icon(
                                     Icons.Filled.PersonRemove,
                                     contentDescription = "Remove Favorite",
-                                    tint = com.example.laketownturf.theme.DangerRed
+                                    tint = MaterialTheme.colorScheme.error
                                 )
                             }
                         }

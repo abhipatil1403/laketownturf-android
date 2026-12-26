@@ -16,7 +16,6 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
-import com.example.laketownturf.theme.DangerRed
 
 /**
  * Styled text field that adapts to dark/light theme via MaterialTheme.colorScheme.
@@ -51,7 +50,7 @@ fun LTTTextField(
             modifier = Modifier.fillMaxWidth(),
             label = { Text(label) },
             placeholder = if (placeholder.isNotEmpty()) {
-                { Text(placeholder, color = cs.onSurfaceVariant.copy(alpha = 0.5f)) }
+                { Text(placeholder, color = cs.onSurfaceVariant) }
             } else null,
             leadingIcon = leadingIcon,
             trailingIcon = trailingIcon,
@@ -75,18 +74,18 @@ fun LTTTextField(
                 focusedTextColor = cs.onSurface,
                 unfocusedTextColor = cs.onSurface,
                 disabledTextColor = cs.onSurfaceVariant,
-                focusedContainerColor = androidx.compose.ui.graphics.Color.Transparent,
-                unfocusedContainerColor = androidx.compose.ui.graphics.Color.Transparent,
+                focusedContainerColor = cs.surface,
+                unfocusedContainerColor = cs.surface,
                 disabledContainerColor = androidx.compose.ui.graphics.Color.Transparent,
                 focusedBorderColor = cs.primary,
                 unfocusedBorderColor = cs.outline,
                 disabledBorderColor = cs.outline.copy(alpha = 0.5f),
-                errorBorderColor = DangerRed,
+                errorBorderColor = MaterialTheme.colorScheme.error,
                 focusedLabelColor = cs.primary,
                 unfocusedLabelColor = cs.onSurfaceVariant,
-                errorLabelColor = DangerRed,
+                errorLabelColor = MaterialTheme.colorScheme.error,
                 cursorColor = cs.primary,
-                errorCursorColor = DangerRed,
+                errorCursorColor = MaterialTheme.colorScheme.error,
                 focusedLeadingIconColor = cs.primary,
                 unfocusedLeadingIconColor = cs.onSurfaceVariant,
                 focusedTrailingIconColor = cs.primary,
@@ -100,7 +99,7 @@ fun LTTTextField(
             Text(
                 text = error,
                 style = MaterialTheme.typography.bodySmall,
-                color = DangerRed,
+                color = MaterialTheme.colorScheme.error,
                 modifier = Modifier.padding(start = 16.dp, top = 4.dp),
             )
         }

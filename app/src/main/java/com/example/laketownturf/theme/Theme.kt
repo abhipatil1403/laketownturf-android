@@ -1,6 +1,6 @@
 package com.example.laketownturf.theme
 
-import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
@@ -12,7 +12,7 @@ import androidx.compose.ui.unit.dp
 private val LTTDarkColorScheme = darkColorScheme(
     primary = PrimaryGreen,
     onPrimary = TextOnPrimary,
-    primaryContainer = DarkGreen,
+    primaryContainer = GreenSurface,
     onPrimaryContainer = GreenTint,
     secondary = AmberCTA,
     onSecondary = DarkNavyVariant,
@@ -21,9 +21,14 @@ private val LTTDarkColorScheme = darkColorScheme(
     tertiary = PrimaryGreen,
     onTertiary = TextOnPrimary,
     error = DangerRed,
-    onError = TextOnPrimary,
+    onError = DangerSurface,
     errorContainer = DangerSurface,
     onErrorContainer = DangerRed,
+    surfaceContainerLowest = DarkNavy,
+    surfaceContainerLow = DarkNavySurface,
+    surfaceContainer = DarkNavySurface,
+    surfaceContainerHigh = CardBackgroundDark,
+    surfaceContainerHighest = CardBackgroundDark,
     background = DarkNavy,
     onBackground = TextPrimary,
     surface = DarkNavySurface,
@@ -35,20 +40,25 @@ private val LTTDarkColorScheme = darkColorScheme(
 )
 
 private val LTTLightColorScheme = lightColorScheme(
-    primary = PrimaryGreen,
-    onPrimary = TextOnPrimary,
+    primary = DarkGreen,
+    onPrimary = Color.White,
     primaryContainer = GreenTint,
     onPrimaryContainer = DarkGreen,
-    secondary = AmberCTA,
-    onSecondary = LightVariant,
+    secondary = AmberDark,
+    onSecondary = Color.White,
     secondaryContainer = AmberLight,
     onSecondaryContainer = AmberDark,
-    tertiary = PrimaryGreen,
-    onTertiary = TextOnPrimary,
-    error = DangerRed,
-    onError = TextOnPrimary,
-    errorContainer = DangerRed.copy(alpha = 0.1f),
-    onErrorContainer = DangerRed,
+    tertiary = DarkGreen,
+    onTertiary = Color.White,
+    error = DangerRedDark,
+    onError = Color.White,
+    errorContainer = DangerRedDark.copy(alpha = 0.1f),
+    onErrorContainer = DangerRedDark,
+    surfaceContainerLowest = LightBackground,
+    surfaceContainerLow = LightSurface,
+    surfaceContainer = LightSurface,
+    surfaceContainerHigh = LightVariant,
+    surfaceContainerHighest = LightVariant,
     background = LightBackground,
     onBackground = TextPrimaryLight,
     surface = LightSurface,
@@ -60,9 +70,9 @@ private val LTTLightColorScheme = lightColorScheme(
 )
 
 private val LTTShapes = Shapes(
-    small = RoundedCornerShape(8.dp),
-    medium = RoundedCornerShape(12.dp),
-    large = RoundedCornerShape(16.dp),
+    small = RoundedCornerShape(10.dp),
+    medium = RoundedCornerShape(14.dp),
+    large = RoundedCornerShape(18.dp),
     extraLarge = RoundedCornerShape(24.dp),
 )
 

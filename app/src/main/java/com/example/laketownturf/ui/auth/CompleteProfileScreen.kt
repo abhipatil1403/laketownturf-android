@@ -145,7 +145,7 @@ fun CompleteProfileScreen(
                     selected = uiState.type == UserType.SOCIETY,
                     onClick = { viewModel.onTypeChange(UserType.SOCIETY) },
                     shape = MaterialTheme.shapes.medium,
-                    color = if (uiState.type == UserType.SOCIETY) cs.primaryContainer else cs.surfaceVariant.copy(alpha = 0.5f),
+                    color = if (uiState.type == UserType.SOCIETY) cs.primaryContainer else cs.surface,
                     border = if (uiState.type == UserType.SOCIETY) androidx.compose.foundation.BorderStroke(1.dp, cs.primary) else null,
                     modifier = Modifier.weight(1f).height(56.dp)
                 ) {
@@ -165,7 +165,7 @@ fun CompleteProfileScreen(
                     selected = uiState.type == UserType.OUTSIDER,
                     onClick = { viewModel.onTypeChange(UserType.OUTSIDER) },
                     shape = MaterialTheme.shapes.medium,
-                    color = if (uiState.type == UserType.OUTSIDER) cs.primaryContainer else cs.surfaceVariant.copy(alpha = 0.5f),
+                    color = if (uiState.type == UserType.OUTSIDER) cs.primaryContainer else cs.surface,
                     border = if (uiState.type == UserType.OUTSIDER) androidx.compose.foundation.BorderStroke(1.dp, cs.primary) else null,
                     modifier = Modifier.weight(1f).height(56.dp)
                 ) {

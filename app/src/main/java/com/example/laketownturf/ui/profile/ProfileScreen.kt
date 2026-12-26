@@ -66,8 +66,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.laketownturf.data.model.UserType
-import com.example.laketownturf.theme.AmberCTA
-import com.example.laketownturf.theme.DangerRed
 import com.example.laketownturf.ui.components.LTTButton
 import com.example.laketownturf.ui.components.LTTDangerButton
 import com.example.laketownturf.ui.components.ShimmerLoadingList
@@ -101,7 +99,7 @@ fun ProfileScreen(
                     showLogoutDialog = false
                     viewModel.logout()
                 }) {
-                    Text("Yes, Logout", color = DangerRed)
+                    Text("Yes, Logout", color = MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = {
@@ -147,16 +145,10 @@ fun ProfileScreen(
                 .fillMaxSize()
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(start = 20.dp, end = 20.dp, bottom = 4.dp),
+                .padding(horizontal = 16.dp, vertical = 12.dp),
         ) {
-            Text(
-                text = "Profile",
-                style = MaterialTheme.typography.headlineLarge,
-                fontWeight = FontWeight.ExtraBold,
-                color = cs.onBackground,
-            )
-
-            Spacer(modifier = Modifier.height(24.dp))
+            com.example.laketownturf.ui.components.TurfHeader("Profile")
+            Spacer(Modifier.height(16.dp))
 
             // Avatar + Name
             Column(
@@ -166,7 +158,7 @@ fun ProfileScreen(
                 // Avatar circle with subtle ring
                 Box(
                     modifier = Modifier
-                        .size(110.dp)
+                        .size(82.dp)
                         .background(
                             brush = androidx.compose.ui.graphics.Brush.linearGradient(
                                 colors = listOf(cs.primary.copy(alpha = 0.5f), cs.primary.copy(alpha = 0.1f))
@@ -217,7 +209,7 @@ fun ProfileScreen(
                     modifier = Modifier
                         .background(
                             color = if (user.type == UserType.SOCIETY)
-                                cs.primary.copy(alpha = 0.15f) else AmberCTA.copy(alpha = 0.15f),
+                                cs.primary.copy(alpha = 0.15f) else MaterialTheme.colorScheme.secondary.copy(alpha = 0.15f),
                             shape = RoundedCornerShape(20.dp),
                         )
                         .padding(horizontal = 14.dp, vertical = 6.dp),
@@ -226,7 +218,7 @@ fun ProfileScreen(
                         text = if (user.type == UserType.SOCIETY) "Society Member" else "Guest",
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold,
-                        color = if (user.type == UserType.SOCIETY) cs.primary else AmberCTA,
+                        color = if (user.type == UserType.SOCIETY) cs.primary else MaterialTheme.colorScheme.secondary,
                     )
                 }
                 
@@ -316,7 +308,7 @@ fun ProfileScreen(
             if (stats.currentStreak > 0) {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = AmberCTA.copy(alpha = 0.1f)),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.1f)),
                     shape = RoundedCornerShape(24.dp),
                     elevation = CardDefaults.cardElevation(0.dp)
                 ) {
@@ -327,7 +319,7 @@ fun ProfileScreen(
                         Text("🔥", style = MaterialTheme.typography.headlineMedium)
                         Spacer(modifier = Modifier.width(16.dp))
                         Column {
-                            Text("${stats.currentStreak} Week Playing Streak", fontWeight = FontWeight.Bold, color = AmberCTA)
+                            Text("${stats.currentStreak} Week Playing Streak", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.secondary)
                             Text("Keep it up! Book a match this week.", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
                         }
                     }
@@ -341,7 +333,7 @@ fun ProfileScreen(
                     interactionSource = interactionSource,
                     indication = null
                 ) { onNavigateToAnalytics() },
-                colors = CardDefaults.cardColors(containerColor = cs.surfaceVariant.copy(alpha = 0.5f)),
+                colors = CardDefaults.cardColors(containerColor = cs.surface),
                 shape = RoundedCornerShape(24.dp),
                 elevation = CardDefaults.cardElevation(0.dp)
             ) {
@@ -392,7 +384,7 @@ fun ProfileScreen(
                     interactionSource = interactionSource,
                     indication = null
                 ) { onNavigateToFavorites() },
-                colors = CardDefaults.cardColors(containerColor = cs.surfaceVariant.copy(alpha = 0.5f)),
+                colors = CardDefaults.cardColors(containerColor = cs.surface),
                 shape = RoundedCornerShape(24.dp),
                 elevation = CardDefaults.cardElevation(0.dp)
             ) {
@@ -440,7 +432,7 @@ fun ProfileScreen(
             // Info Card
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = cs.surfaceVariant.copy(alpha = 0.5f)),
+                colors = CardDefaults.cardColors(containerColor = cs.surface),
                 shape = RoundedCornerShape(24.dp),
                 elevation = CardDefaults.cardElevation(0.dp)
             ) {
@@ -475,7 +467,7 @@ fun ProfileScreen(
                             imageVector = if (user.maintenanceCleared)
                                 Icons.Outlined.CheckCircle else Icons.Outlined.ErrorOutline,
                             contentDescription = null,
-                            tint = if (user.maintenanceCleared) cs.primary else DangerRed,
+                            tint = if (user.maintenanceCleared) cs.primary else MaterialTheme.colorScheme.error,
                             modifier = Modifier.size(24.dp),
                         )
                         Spacer(modifier = Modifier.width(12.dp))
@@ -496,7 +488,7 @@ fun ProfileScreen(
                             modifier = Modifier
                                 .background(
                                     color = if (user.maintenanceCleared)
-                                        cs.primary.copy(alpha = 0.1f) else DangerRed.copy(alpha = 0.1f),
+                                        cs.primary.copy(alpha = 0.1f) else MaterialTheme.colorScheme.error.copy(alpha = 0.1f),
                                     shape = RoundedCornerShape(20.dp),
                                 )
                                 .padding(horizontal = 12.dp, vertical = 4.dp),
@@ -504,7 +496,7 @@ fun ProfileScreen(
                             Text(
                                 text = if (user.maintenanceCleared) "Cleared" else "Pending",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = if (user.maintenanceCleared) cs.primary else DangerRed,
+                                color = if (user.maintenanceCleared) cs.primary else MaterialTheme.colorScheme.error,
                             )
                         }
                     }
@@ -516,7 +508,7 @@ fun ProfileScreen(
             // Appearance Card — Dark/Light Toggle
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = cs.surfaceVariant.copy(alpha = 0.5f)),
+                colors = CardDefaults.cardColors(containerColor = cs.surface),
                 shape = RoundedCornerShape(24.dp),
                 elevation = CardDefaults.cardElevation(0.dp)
             ) {
@@ -572,7 +564,7 @@ fun ProfileScreen(
             val context = LocalContext.current
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = cs.surfaceVariant.copy(alpha = 0.5f)),
+                colors = CardDefaults.cardColors(containerColor = cs.surface),
                 shape = RoundedCornerShape(24.dp),
                 elevation = CardDefaults.cardElevation(0.dp)
             ) {

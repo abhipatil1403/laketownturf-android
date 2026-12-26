@@ -20,7 +20,6 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.example.laketownturf.theme.DangerRed
 
 /**
  * Primary CTA button with amber color, loading state, and press animation.
@@ -113,8 +112,8 @@ fun LTTDangerButton(
         modifier = modifier.height(48.dp),
         shape = MaterialTheme.shapes.medium,
         colors = ButtonDefaults.buttonColors(
-            containerColor = DangerRed.copy(alpha = 0.12f),
-            contentColor = DangerRed,
+            containerColor = MaterialTheme.colorScheme.error.copy(alpha = 0.12f),
+            contentColor = MaterialTheme.colorScheme.error,
         ),
     ) {
         Text(

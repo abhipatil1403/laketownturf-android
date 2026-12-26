@@ -126,7 +126,7 @@ fun HomeScreen(
                 }
             },
             title = { Text("Booking Successful!") },
-            text = { Text("Your payment was processed and your slot has been successfully booked. You can view it in your profile.") },
+            text = { Text("Your payment was processed and your slot has been successfully booked. View it in My bookings.") },
             confirmButton = {
                 TextButton(onClick = { 
                     selectedSlotToBook = null
@@ -166,7 +166,7 @@ fun HomeScreen(
             text = { Text(uiState.paymentError ?: "An unknown error occurred during payment.") },
             confirmButton = {
                 TextButton(onClick = { viewModel.clearPaymentError() }) {
-                    Text("Try Again", color = DangerRed)
+                    Text("Try Again", color = MaterialTheme.colorScheme.error)
                 }
             },
             containerColor = cs.surface,
@@ -205,118 +205,86 @@ fun HomeScreen(
         containerColor = cs.background,
         contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
     ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().padding(padding),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Header
-            Text(
-                text = "Book a Slot",
-                style = MaterialTheme.typography.headlineLarge,
-                fontWeight = FontWeight.ExtraBold,
-                color = cs.onBackground,
-                modifier = Modifier.padding(start = 20.dp, top = 0.dp, bottom = 16.dp)
-            )
-
-            // Removed Weather Widget - moved to ProfileScreen
-
-            // Date Picker Row
-            DateSelector(
-                selectedDate = uiState.selectedDate,
-                onDateSelected = viewModel::onDateSelected
-            )
-
-            Spacer(modifier = Modifier.height(16.dp))
-            
-            // AI Recommendation
-            if (!uiState.isLoading && uiState.recommendedSlot != null && uiState.recommendationReason != null && !uiState.isMaintenanceActive) {
-                Card(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 16.dp),
-                    colors = CardDefaults.cardColors(containerColor = com.example.laketownturf.theme.AmberCTA.copy(alpha = 0.15f)),
-                    shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp)
-                ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.Star, contentDescription = "AI Pick", tint = com.example.laketownturf.theme.AmberCTA)
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text("Recommended for you", fontWeight = FontWeight.Bold, color = com.example.laketownturf.theme.AmberCTA)
-                        }
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(uiState.recommendationReason!!, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
-                        Spacer(modifier = Modifier.height(12.dp))
-                        SlotCard(
-                            slot = uiState.recommendedSlot!!,
-                            currentUserId = uiState.currentUserId,
-                            isTogglingWaitlist = uiState.togglingWaitlistForSlotId == uiState.recommendedSlot!!.slotId,
-                            onClick = { selectedSlotToBook = uiState.recommendedSlot!! },
-                            onToggleWaitlist = { viewModel.toggleWaitlist(uiState.recommendedSlot!!) }
-                        )
-                    }
-                }
+            item {
+                com.example.laketownturf.ui.components.TurfHeader("Book a slot")
+                Spacer(Modifier.height(18.dp))
+                Text(uiState.selectedDate.format(DateTimeFormatter.ofPattern("EEEE, d MMMM")),
+                    style = MaterialTheme.typography.titleMedium, color = cs.onBackground)
+                Spacer(Modifier.height(10.dp))
+                DateSelector(uiState.selectedDate, viewModel::onDateSelected)
             }
-
-            // Slots List or Maintenance Banner
-            if (uiState.isLoading) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = cs.primary)
+            when {
+                uiState.isLoading -> items(3) {
+                    com.example.laketownturf.ui.components.ShimmerBox(height = 84.dp)
                 }
-            } else if (uiState.isMaintenanceActive) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 20.dp, vertical = 32.dp),
-                    contentAlignment = Alignment.TopCenter
-                ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
+                uiState.isMaintenanceActive -> item {
+                    Box(
                         modifier = Modifier
-                            .background(cs.errorContainer, shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp))
-                            .padding(24.dp)
+                            .fillMaxWidth()
+                            .padding(vertical = 12.dp),
+                        contentAlignment = Alignment.TopCenter
                     ) {
-                        androidx.compose.material.icons.Icons.Default.let {
-                            // Use standard alert icon
-                            androidx.compose.material3.Icon(
-                                imageVector = androidx.compose.material.icons.Icons.Default.Info,
-                                contentDescription = "Maintenance",
-                                tint = cs.onErrorContainer,
-                                modifier = Modifier.size(48.dp)
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier
+                                .background(cs.errorContainer, shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp))
+                                .padding(24.dp)
+                        ) {
+                            androidx.compose.material.icons.Icons.Default.let {
+                                // Use standard alert icon
+                                androidx.compose.material3.Icon(
+                                    imageVector = androidx.compose.material.icons.Icons.Default.Info,
+                                    contentDescription = "Maintenance",
+                                    tint = cs.onErrorContainer,
+                                    modifier = Modifier.size(48.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(16.dp))
+                            Text(
+                                text = "Bookings Paused",
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = cs.onErrorContainer
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(
+                                text = uiState.maintenanceMessage ?: "The turf is currently not accepting bookings. Please check back later.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = cs.onErrorContainer,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center
                             )
                         }
-                        Spacer(modifier = Modifier.height(16.dp))
-                        Text(
-                            text = "Bookings Paused",
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = cs.onErrorContainer
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            text = uiState.maintenanceMessage ?: "The turf is currently not accepting bookings. Please check back later.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = cs.onErrorContainer,
-                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                        )
                     }
                 }
-            } else if (uiState.slots.isEmpty()) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("No slots available for this date.", color = cs.onSurfaceVariant)
+                uiState.slots.isEmpty() -> item {
+                    Surface(shape = MaterialTheme.shapes.large, color = cs.surface) {
+                        Text("No slots available. Try another day.", Modifier.fillMaxWidth().padding(20.dp),
+                            style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
+                    }
                 }
-            } else {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    items(uiState.slots) { slot ->
+                else -> {
+                    val pick = uiState.recommendedSlot?.takeIf { uiState.recommendationReason != null }
+                    val ordered = uiState.slots.sortedByDescending { it.slotId == pick?.slotId }
+                    items(ordered, key = { it.slotId }) { slot ->
+                        if (slot.slotId == pick?.slotId) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Default.Star, null, Modifier.size(18.dp), tint = cs.secondary)
+                                Text("Recommended for you", Modifier.padding(start = 6.dp),
+                                    style = MaterialTheme.typography.titleSmall, color = cs.secondary)
+                            }
+                            Text(uiState.recommendationReason.orEmpty(), Modifier.padding(vertical = 6.dp),
+                                style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+                        }
                         SlotCard(
                             slot = slot,
                             currentUserId = uiState.currentUserId,
                             isTogglingWaitlist = uiState.togglingWaitlistForSlotId == slot.slotId,
-                            onClick = { 
-                                if (!slot.isBooked) selectedSlotToBook = slot 
-                            },
+                            onClick = { if (!slot.isBooked) selectedSlotToBook = slot },
                             onToggleWaitlist = { viewModel.toggleWaitlist(slot) }
                         )
                     }
@@ -462,7 +430,7 @@ fun BookingDetailsSheet(
                                 updated.removeAt(index)
                                 players = updated
                             }) {
-                                Icon(Icons.Default.Delete, contentDescription = "Remove", tint = DangerRed)
+                                Icon(Icons.Default.Delete, contentDescription = "Remove", tint = MaterialTheme.colorScheme.error)
                             }
                         }
                     }
@@ -617,7 +585,7 @@ fun BookingDetailsSheet(
                         updated.removeAt(index)
                         guests = updated
                     }) {
-                        Icon(Icons.Default.Delete, contentDescription = "Remove", tint = DangerRed)
+                        Icon(Icons.Default.Delete, contentDescription = "Remove", tint = MaterialTheme.colorScheme.error)
                     }
                 }
             }
@@ -692,41 +660,31 @@ fun DateSelector(
     val dateFormatter = DateTimeFormatter.ofPattern("dd")
     val cs = MaterialTheme.colorScheme
 
-    LazyRow(
-        contentPadding = PaddingValues(horizontal = 20.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
+    val days = androidx.compose.foundation.lazy.rememberLazyListState()
+    LaunchedEffect(selectedDate) {
+        val index = dates.indexOf(selectedDate)
+        if (index >= 0 && days.layoutInfo.visibleItemsInfo.none {
+            it.index == index && it.offset >= 0 && it.offset + it.size <= days.layoutInfo.viewportEndOffset
+        }) days.animateScrollToItem(index)
+    }
+    LazyRow(state = days, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         items(dates) { date ->
-            val isSelected = date == selectedDate
-            Card(
-                modifier = Modifier
-                    .width(64.dp)
-                    .height(90.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .clickable { onDateSelected(date) },
-                colors = CardDefaults.cardColors(
-                    containerColor = if (isSelected) cs.primary else cs.surfaceVariant.copy(alpha = 0.5f)
-                ),
-                shape = RoundedCornerShape(12.dp),
-                elevation = CardDefaults.cardElevation(0.dp)
+            val selected = date == selectedDate
+            val fill by androidx.compose.animation.animateColorAsState(
+                if (selected) cs.primary else cs.surface, label = "day"
+            )
+            Surface(
+                selected = selected,
+                onClick = { onDateSelected(date) },
+                color = fill,
+                contentColor = if (selected) cs.onPrimary else cs.onSurface,
+                border = androidx.compose.foundation.BorderStroke(1.dp, if (selected) cs.primary else cs.outline),
+                shape = MaterialTheme.shapes.large
             ) {
-                Column(
-                    modifier = Modifier.fillMaxSize(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    Text(
-                        text = date.format(dayFormatter).uppercase(),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = if (isSelected) cs.onPrimary else cs.onSurfaceVariant
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = date.format(dateFormatter),
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = if (isSelected) cs.onPrimary else cs.onSurface
-                    )
+                Column(Modifier.widthIn(min = 52.dp).padding(horizontal = 6.dp, vertical = 10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(date.format(dayFormatter), style = MaterialTheme.typography.labelMedium)
+                    Text(date.format(dateFormatter), style = MaterialTheme.typography.titleLarge)
                 }
             }
         }
@@ -743,131 +701,46 @@ fun SlotCard(
 ) {
     val cs = MaterialTheme.colorScheme
 
-    val isPast = try {
-        val slotDateTime = LocalDateTime.parse("${slot.date}T${slot.startTime}:00")
-        slotDateTime.isBefore(LocalDateTime.now())
-    } catch (e: Exception) {
-        false
+    var isPast by remember(slot.date, slot.startTime) { mutableStateOf(slot.isPast()) }
+    LaunchedEffect(slot.date, slot.startTime) {
+        while (!isPast) {
+            kotlinx.coroutines.delay(15000)
+            isPast = slot.isPast()
+        }
     }
     val isUnavailable = slot.isBooked || isPast
 
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .clickable(enabled = !isUnavailable) { onClick() },
-        colors = CardDefaults.cardColors(
-            containerColor = if (isUnavailable) cs.surfaceVariant.copy(alpha = 0.3f) else cs.surfaceVariant.copy(alpha = 0.8f)
-        ),
-        shape = RoundedCornerShape(12.dp),
-        elevation = CardDefaults.cardElevation(0.dp)
+    val mine = slot.isBooked && currentUserId != null && slot.bookedBy == currentUserId
+    val waiting = currentUserId != null && currentUserId in slot.waitlistUsers
+    val status = when {
+        mine -> "Your booking"
+        isPast -> "Ended"
+        slot.isBooked -> "Booked"
+        else -> "Available"
+    }
+    Surface(
+        modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large)
+            .clickable(enabled = !isUnavailable, onClick = onClick),
+        shape = MaterialTheme.shapes.large,
+        color = cs.surface,
+        border = androidx.compose.foundation.BorderStroke(1.dp, cs.outline)
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column {
-                Text(
-                    text = "${TimeUtils.formatTime12hr(slot.startTime)} - ${TimeUtils.formatTime12hr(slot.endTime)}",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = if (isUnavailable) cs.onSurfaceVariant.copy(alpha = 0.5f) else cs.onSurface
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = "₹${slot.price.toInt()}",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = if (isUnavailable) cs.onSurfaceVariant.copy(alpha=0.4f) else cs.primary
-                )
-            }
-            
-            if (slot.isBooked) {
-                if (currentUserId != null && slot.bookedBy == currentUserId) {
-                    // Show "Your Booking" label
-                    Box(
-                        modifier = Modifier
-                            .background(cs.primary.copy(alpha = 0.15f), RoundedCornerShape(8.dp))
-                            .padding(horizontal = 12.dp, vertical = 6.dp)
-                    ) {
-                        Text(
-                            text = "Your Booking",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = cs.primary,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                } else {
-                    val isOnWaitlist = currentUserId != null && slot.waitlistUsers.contains(currentUserId)
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .background(
-                                if (isOnWaitlist) cs.primary else cs.surface, 
-                                RoundedCornerShape(8.dp)
-                            )
-                            .border(
-                                width = 1.dp,
-                                color = if (isOnWaitlist) cs.primary else cs.primary.copy(alpha = 0.5f),
-                                shape = RoundedCornerShape(8.dp)
-                            )
-                            .clip(RoundedCornerShape(8.dp)) // Fixes the click ripple bleed
-                            .clickable(enabled = currentUserId != null && !isTogglingWaitlist) { onToggleWaitlist() }
-                            .padding(horizontal = 12.dp, vertical = 8.dp)
-                    ) {
-                        if (isTogglingWaitlist) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(16.dp),
-                                color = if (isOnWaitlist) cs.onPrimary else cs.primary,
-                                strokeWidth = 2.dp
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = "Loading...",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = if (isOnWaitlist) cs.onPrimary else cs.primary,
-                                fontWeight = FontWeight.Bold
-                            )
-                        } else if (isOnWaitlist) {
-                            Icon(Icons.Default.NotificationsActive, contentDescription = null, tint = cs.onPrimary, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = "Opted In",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = cs.onPrimary,
-                                fontWeight = FontWeight.Bold
-                            )
-                        } else {
-                            Icon(Icons.Default.Notifications, contentDescription = null, tint = cs.primary, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = "Notify Me",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = cs.primary,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
+        Column(Modifier.padding(16.dp)) {
+            Text(
+                "${TimeUtils.formatTime12hr(slot.startTime)} – ${TimeUtils.formatTime12hr(slot.endTime)}",
+                style = MaterialTheme.typography.titleLarge,
+                color = if (isUnavailable && !mine) cs.onSurfaceVariant else cs.onSurface
+            )
+            Spacer(Modifier.height(6.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("₹${slot.price.toInt()}", style = MaterialTheme.typography.titleMedium)
+                    Text(status, style = MaterialTheme.typography.labelMedium,
+                        color = if (mine || !isUnavailable) cs.primary else cs.onSurfaceVariant)
                 }
-            } else if (isPast) {
-                Box(
-                    modifier = Modifier
-                        .background(cs.outline.copy(alpha = 0.1f), RoundedCornerShape(8.dp))
-                        .padding(horizontal = 12.dp, vertical = 6.dp)
-                ) {
-                    Text(
-                        text = "Passed",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = cs.onSurfaceVariant.copy(alpha = 0.7f)
-                    )
-                }
-            } else {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    val context = androidx.compose.ui.platform.LocalContext.current
-                    androidx.compose.material3.IconButton(
+                if (!isUnavailable) {
+                    val context = LocalContext.current
+                    IconButton(
                         onClick = {
                             val shareIntent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
                                 type = "text/plain"
@@ -878,22 +751,19 @@ fun SlotCard(
                             }
                             context.startActivity(android.content.Intent.createChooser(shareIntent, "Invite Friends"))
                         },
-                        modifier = Modifier.size(36.dp)
                     ) {
-                        Icon(androidx.compose.material.icons.Icons.Default.Send, contentDescription = "Share", tint = cs.primary, modifier = Modifier.size(20.dp))
+                        Icon(Icons.Default.Send, "Share slot", Modifier.size(20.dp), tint = cs.onSurfaceVariant)
                     }
-                    
-                    Box(
-                        modifier = Modifier
-                            .background(cs.primary.copy(alpha = 0.12f), RoundedCornerShape(8.dp))
-                            .padding(horizontal = 16.dp, vertical = 8.dp)
-                    ) {
-                        Text(
-                            text = "Book",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = cs.primary
-                        )
+                    Button(onClick = onClick, shape = MaterialTheme.shapes.medium) { Text("Book") }
+                } else if (!mine && !isPast) {
+                    OutlinedButton(onClick = onToggleWaitlist,
+                        enabled = currentUserId != null && !isTogglingWaitlist,
+                        shape = MaterialTheme.shapes.medium) {
+                        if (isTogglingWaitlist) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                        else Icon(if (waiting) Icons.Default.NotificationsActive else Icons.Default.Notifications,
+                            null, Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(if (waiting) "Stop alerts" else "Notify me")
                     }
                 }
             }
@@ -963,7 +833,7 @@ fun SavedPlayersModal(
                                 Text("${player.blockNo} - ${player.flatNo}", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
                             }
                             IconButton(onClick = { onRemovePlayer(player) }) {
-                                Icon(Icons.Default.Delete, contentDescription = "Remove", tint = DangerRed)
+                                Icon(Icons.Default.Delete, contentDescription = "Remove", tint = MaterialTheme.colorScheme.error)
                             }
                         }
                         HorizontalDivider()

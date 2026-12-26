@@ -39,8 +39,6 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.example.laketownturf.theme.AmberCTA
-import com.example.laketownturf.theme.DangerRed
 import com.example.laketownturf.data.model.UserStatus
 import com.example.laketownturf.ui.components.LTTDangerButton
 import com.example.laketownturf.ui.components.LTTSecondaryButton
@@ -72,7 +70,7 @@ fun PendingApprovalScreen(
                     showLogoutDialog = false
                     onLogout()
                 }) {
-                    Text("Yes, Logout", color = DangerRed)
+                    Text("Yes, Logout", color = MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = {
@@ -127,7 +125,7 @@ fun PendingApprovalScreen(
                     .scale(pulseScale)
                     .alpha(pulseAlpha)
                     .background(
-                        color = (if (isRevoked) DangerRed else AmberCTA).copy(alpha = 0.08f),
+                        color = (if (isRevoked) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.secondary).copy(alpha = 0.08f),
                         shape = CircleShape,
                     ),
                 contentAlignment = Alignment.Center,
@@ -136,7 +134,7 @@ fun PendingApprovalScreen(
                     modifier = Modifier
                         .size(80.dp)
                         .background(
-                            color = (if (isRevoked) DangerRed else AmberCTA).copy(alpha = 0.12f),
+                            color = (if (isRevoked) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.secondary).copy(alpha = 0.12f),
                             shape = CircleShape,
                         ),
                     contentAlignment = Alignment.Center,
@@ -145,7 +143,7 @@ fun PendingApprovalScreen(
                         imageVector = if (isRevoked) Icons.Rounded.Block else Icons.Rounded.HourglassTop,
                         contentDescription = null,
                         modifier = Modifier.size(40.dp),
-                        tint = if (isRevoked) DangerRed else AmberCTA,
+                        tint = if (isRevoked) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.secondary,
                     )
                 }
             }
@@ -156,7 +154,7 @@ fun PendingApprovalScreen(
                 text = if (isRevoked) "Access Revoked" else "Account Pending Approval",
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold,
-                color = if (isRevoked) DangerRed else cs.onBackground,
+                color = if (isRevoked) MaterialTheme.colorScheme.error else cs.onBackground,
                 textAlign = TextAlign.Center,
             )
 
@@ -176,8 +174,8 @@ fun PendingApprovalScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(DangerRed.copy(alpha = 0.1f), RoundedCornerShape(8.dp))
-                        .border(1.dp, DangerRed.copy(alpha = 0.2f), RoundedCornerShape(8.dp))
+                        .background(MaterialTheme.colorScheme.error.copy(alpha = 0.1f), RoundedCornerShape(8.dp))
+                        .border(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.2f), RoundedCornerShape(8.dp))
                         .padding(16.dp)
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
@@ -185,13 +183,13 @@ fun PendingApprovalScreen(
                             text = "Reason for Revocation",
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
-                            color = DangerRed
+                            color = MaterialTheme.colorScheme.error
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
                             text = reason,
                             style = MaterialTheme.typography.bodyMedium,
-                            color = DangerRed,
+                            color = MaterialTheme.colorScheme.error,
                             textAlign = TextAlign.Center
                         )
                     }

@@ -33,8 +33,6 @@ import java.time.LocalTime
 import java.time.ZoneId
 import java.time.Instant
 import com.example.laketownturf.data.model.BookingStatus
-import com.example.laketownturf.theme.AmberCTA
-import com.example.laketownturf.theme.DangerRed
 import com.example.laketownturf.ui.components.LTTButton
 import com.example.laketownturf.utils.TimeUtils
 import java.time.LocalDate
@@ -95,23 +93,10 @@ fun BookingsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .padding(start = 20.dp, end = 20.dp)
+                .padding(horizontal = 16.dp, vertical = 12.dp)
         ) {
-            Text(
-                text = "My Bookings",
-                style = MaterialTheme.typography.headlineLarge,
-                fontWeight = FontWeight.ExtraBold,
-                color = cs.onBackground
-            )
-
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = "Track your past and upcoming games",
-                style = MaterialTheme.typography.bodyLarge,
-                color = cs.onSurfaceVariant,
-            )
-            
-            Spacer(modifier = Modifier.height(24.dp))
+            com.example.laketownturf.ui.components.TurfHeader("My bookings")
+            Spacer(Modifier.height(16.dp))
 
             if (uiState.isLoading) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -125,7 +110,7 @@ fun BookingsScreen(
                     contentPadding = PaddingValues(bottom = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    items(uiState.bookings) { booking ->
+                    items(uiState.bookings, key = { it.bookingId }) { booking ->
                         BookingCard(
                             booking = booking,
                             isCancelling = uiState.isCancelling,
@@ -146,7 +131,7 @@ fun BookingCard(
     onCancel: (Booking) -> Unit,
     onBookAgain: (Booking) -> Unit = {}
 ) {
-    val formatter = DateTimeFormatter.ofPattern("dd-MM-yyyy")
+    val formatter = DateTimeFormatter.ofPattern("EEE, d MMM yyyy")
     val parsedDate = try {
         LocalDate.parse(booking.date).format(formatter)
     } catch (e: Exception) {
@@ -159,8 +144,8 @@ fun BookingCard(
 
     val statusColor = when {
         isConfirmed -> cs.primary
-        isCancelled -> DangerRed
-        else -> AmberCTA
+        isCancelled -> MaterialTheme.colorScheme.error
+        else -> MaterialTheme.colorScheme.secondary
     }
     
     val statusText = when (booking.status) {
@@ -240,10 +225,10 @@ fun BookingCard(
                     enabled = !isCancelling
                 ) {
                     if (isCancelling) {
-                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = DangerRed)
+                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.error)
                         Spacer(modifier = Modifier.width(8.dp))
                     }
-                    Text("Yes, Cancel", color = if (isCancelling) DangerRed.copy(alpha = 0.5f) else DangerRed)
+                    Text("Yes, Cancel", color = if (isCancelling) MaterialTheme.colorScheme.error.copy(alpha = 0.5f) else MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = {
@@ -262,7 +247,7 @@ fun BookingCard(
 
     Card(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = cs.surfaceVariant.copy(alpha = 0.5f)),
+        colors = CardDefaults.cardColors(containerColor = cs.surface),
         shape = RoundedCornerShape(24.dp),
         elevation = CardDefaults.cardElevation(0.dp)
     ) {
@@ -328,8 +313,8 @@ fun BookingCard(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(DangerRed.copy(alpha = 0.1f), RoundedCornerShape(8.dp))
-                        .border(1.dp, DangerRed.copy(alpha = 0.2f), RoundedCornerShape(8.dp))
+                        .background(MaterialTheme.colorScheme.error.copy(alpha = 0.1f), RoundedCornerShape(8.dp))
+                        .border(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.2f), RoundedCornerShape(8.dp))
                         .padding(12.dp)
                 ) {
                     Column {
@@ -337,7 +322,7 @@ fun BookingCard(
                             text = "Cancellation Reason",
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
-                            color = DangerRed
+                            color = MaterialTheme.colorScheme.error
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
@@ -390,8 +375,8 @@ fun BookingCard(
                             onClick = { showCancelDialog = true },
                             modifier = Modifier.weight(1f).height(50.dp),
                             shape = RoundedCornerShape(12.dp),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, DangerRed),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = DangerRed),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.error),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
                             contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp)
                         ) {
                             Column(
@@ -410,8 +395,8 @@ fun BookingCard(
                     onClick = { showCancelDialog = true },
                     modifier = Modifier.fillMaxWidth().height(50.dp),
                     shape = RoundedCornerShape(12.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, DangerRed),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = DangerRed)
+                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.error),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)
                 ) {
                     Text("Cancel Booking ($timeRemainingString)", fontWeight = FontWeight.Bold)
                 }

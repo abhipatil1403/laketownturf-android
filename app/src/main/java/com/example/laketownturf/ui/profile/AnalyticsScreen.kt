@@ -58,7 +58,7 @@ fun AnalyticsScreen(
             if (stats.monthMatches > 0) {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = cs.surfaceVariant.copy(alpha = 0.5f)),
+                    colors = CardDefaults.cardColors(containerColor = cs.surface),
                     shape = RoundedCornerShape(24.dp),
                     elevation = CardDefaults.cardElevation(0.dp)
                 ) {
@@ -136,8 +136,8 @@ fun StatCard(label: String, value: String, modifier: Modifier = Modifier) {
 @Composable
 fun BadgeCard(name: String, iconStr: String, unlocked: Boolean) {
     val cs = MaterialTheme.colorScheme
-    val bgColor = if (unlocked) com.example.laketownturf.theme.AmberCTA.copy(alpha = 0.15f) else cs.onSurfaceVariant.copy(alpha = 0.1f)
-    val contentColor = if (unlocked) com.example.laketownturf.theme.AmberCTA else cs.onSurfaceVariant.copy(alpha = 0.5f)
+    val bgColor = if (unlocked) MaterialTheme.colorScheme.secondary.copy(alpha = 0.15f) else cs.onSurfaceVariant.copy(alpha = 0.1f)
+    val contentColor = if (unlocked) MaterialTheme.colorScheme.secondary else cs.onSurfaceVariant.copy(alpha = 0.5f)
     
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(80.dp)) {
         Box(
