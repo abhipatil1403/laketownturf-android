@@ -1,152 +1,181 @@
 package com.example.laketownturf.ui.profile
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import coil.compose.SubcomposeAsyncImage
+import com.example.laketownturf.theme.PrimaryGreen
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import java.text.NumberFormat
+
+private val mint = PrimaryGreen
+private val pitch = Color(0xFF103D31)
+private val pale = Color(0xFFCEE7DE)
+private fun money(value: Double) = NumberFormat.getCurrencyInstance(Locale("en","IN")).apply {
+    if (value % 1.0 == 0.0) maximumFractionDigits = 0
+}.format(value)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AnalyticsScreen(
-    onNavigateBack: () -> Unit,
-    viewModel: ProfileViewModel = viewModel()
-) {
-    val uiState by viewModel.uiState.collectAsState()
+fun AnalyticsScreen(onNavigateBack: () -> Unit, viewModel: ProfileViewModel = viewModel()) {
+    val state by viewModel.uiState.collectAsState()
+    val stats = state.stats
     val cs = MaterialTheme.colorScheme
-    val stats = uiState.stats
-
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Playing Analytics", fontWeight = FontWeight.Bold) },
-                navigationIcon = {
-                    IconButton(onClick = onNavigateBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = cs.background,
-                    titleContentColor = cs.onBackground,
-                    navigationIconContentColor = cs.onBackground
-                )
-            )
-        },
-        containerColor = cs.background
-    ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 16.dp)
-        ) {
-            if (stats.monthMatches > 0) {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = cs.surface),
-                    shape = RoundedCornerShape(24.dp),
-                    elevation = CardDefaults.cardElevation(0.dp)
-                ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Text("This Month", fontWeight = FontWeight.Bold, color = cs.onSurface)
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("Matches: ${stats.monthMatches}", color = cs.onSurfaceVariant)
-                            Text("Spent: ₹${stats.monthSpent.toInt()}", color = cs.primary, fontWeight = FontWeight.SemiBold)
-                        }
-                        Text("Top Day: ${stats.monthFavDay}", color = cs.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+    Scaffold(topBar = {
+        TopAppBar(title = { Text("My activity", fontWeight = FontWeight.Bold) },
+            navigationIcon = { IconButton(onNavigateBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
+            colors = TopAppBarDefaults.topAppBarColors(containerColor = cs.background))
+    }) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            if (state.loadingStats || state.statsFailed) {
+                Text(if (state.statsFailed) "Couldn’t load your bookings. Reopen activity to retry." else "Loading activity…")
+                return@Column
+            }
+            ActivityChart(stats)
+            Text("All time", style = MaterialTheme.typography.titleLarge)
+            Surface(shape = MaterialTheme.shapes.large, color = cs.surface) {
+                Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    val life = stats.lifetime
+                    Metrics("Matches" to life.matches.toString(), "Pitch time" to life.duration)
+                    Metrics("Guests" to life.guests.toString(), "Spent" to money(life.spent))
+                    HorizontalDivider(color = cs.outlineVariant)
+                    Metrics("Favourite day" to life.day, "Usual start" to life.time)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.LocalFireDepartment, null, tint = cs.secondary)
+                        Spacer(Modifier.width(6.dp))
+                        Text(if (stats.currentStreak == 0) "Play this week to start a streak"
+                            else "${stats.currentStreak}-week streak", style = MaterialTheme.typography.titleSmall)
                     }
                 }
-                Spacer(modifier = Modifier.height(24.dp))
             }
-
-            Text("Statistics", fontWeight = FontWeight.Bold, color = cs.onBackground)
-            Spacer(modifier = Modifier.height(8.dp))
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                StatCard("Matches", stats.totalMatches.toString(), Modifier.weight(1f))
-                StatCard("Hours", stats.totalHours.toString(), Modifier.weight(1f))
-                StatCard("Guests", stats.guestsInvited.toString(), Modifier.weight(1f))
+            Text("Matches count once a confirmed slot ends. Attendance isn’t tracked.",
+                style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Badges", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                Text("${stats.unlockedBadges.size} / ${stats.badges.size} earned",
+                    color = cs.primary, style = MaterialTheme.typography.labelLarge)
             }
-            Spacer(modifier = Modifier.height(8.dp))
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                StatCard("Top Day", stats.favDay, Modifier.weight(1f))
-                StatCard("Top Time", stats.favTime, Modifier.weight(1f))
-            }
-
-            Spacer(modifier = Modifier.height(32.dp))
-
-            Text("Achievements", fontWeight = FontWeight.Bold, color = cs.onBackground)
-            Spacer(modifier = Modifier.height(8.dp))
-            LazyRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                val allBadges = listOf(
-                    "First Booking" to "1",
-                    "Regular Player" to "50",
-                    "100 Match Club" to "100",
-                    "Weekend Warrior" to "W",
-                    "Early Bird" to "E",
-                    "Night Owl" to "N",
-                    "Team Captain" to "C"
-                )
-                items(allBadges.size) { index ->
-                    val badge = allBadges[index]
-                    val unlocked = stats.unlockedBadges.contains(badge.first)
-                    BadgeCard(badge.first, badge.second, unlocked)
-                }
-            }
-            Spacer(modifier = Modifier.height(32.dp))
+            val badges = stats.badges.sortedWith(compareByDescending<Achievement> { it.unlocked }
+                .thenByDescending { it.value.toFloat() / it.target })
+            badges.forEach { BadgeRow(it) }
+            Spacer(Modifier.height(12.dp))
         }
     }
 }
 
 @Composable
-fun StatCard(label: String, value: String, modifier: Modifier = Modifier) {
-    val cs = MaterialTheme.colorScheme
-    Card(
-        modifier = modifier,
-        colors = CardDefaults.cardColors(containerColor = cs.surfaceVariant.copy(alpha = 0.3f)),
-        shape = RoundedCornerShape(16.dp),
-        elevation = CardDefaults.cardElevation(0.dp)
-    ) {
-        Column(modifier = Modifier.padding(12.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = cs.primary)
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(label, style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
+private fun ActivityChart(stats: UserStats) {
+    val months = stats.months.keys.toList()
+    var selected by rememberSaveable { mutableIntStateOf(5) }
+    val month = months[selected]
+    val period = stats.months.getValue(month)
+    val peak = stats.months.values.maxOf { it.matches }.coerceAtLeast(1)
+    val full = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH)
+    val short = DateTimeFormatter.ofPattern("MMM", Locale.ENGLISH)
+    Surface(shape = RoundedCornerShape(24.dp), color = pitch, contentColor = Color.White) {
+        Column(Modifier.fillMaxWidth().padding(18.dp)) {
+            Text(month.format(full), color = mint, style = MaterialTheme.typography.labelLarge)
+            Text("${period.matches} " + if (period.matches == 1) "match" else "matches",
+                style = MaterialTheme.typography.displayMedium)
+            Text("${period.duration} on the pitch   ·   ${money(period.spent)} spent",
+                color = pale, style = MaterialTheme.typography.bodyMedium)
+            Spacer(Modifier.height(16.dp))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+                months.forEachIndexed { i, key ->
+                    val count = stats.months.getValue(key).matches
+                    val fraction by animateFloatAsState(count.toFloat() / peak, label = "Monthly matches")
+                    val active = selected == i
+                    val color = if (active) mint else pale
+                    Column(Modifier.weight(1f).selectable(selected = active, onClick = { selected = i })
+                        .semantics(mergeDescendants = true) { contentDescription = "${key.format(full)}, $count matches" },
+                        horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("$count", style = MaterialTheme.typography.labelMedium, color = color)
+                        Spacer(Modifier.height(4.dp))
+                        Box(Modifier.width(17.dp).height((3 + 70 * fraction).dp)
+                            .background(if (active) mint else Color(0xFF528773), CircleShape))
+                        Spacer(Modifier.height(8.dp))
+                        Text(key.format(short), style = MaterialTheme.typography.labelSmall, color = color)
+                    }
+                }
+            }
+            Spacer(Modifier.height(14.dp))
+            Text(if (period.matches == 0) "No finished matches this month. Tap a month to explore."
+                else "Top day: ${period.day}   ·   ${period.guests} guest visits",
+                color = pale, style = MaterialTheme.typography.bodySmall)
         }
     }
 }
 
 @Composable
-fun BadgeCard(name: String, iconStr: String, unlocked: Boolean) {
-    val cs = MaterialTheme.colorScheme
-    val bgColor = if (unlocked) MaterialTheme.colorScheme.secondary.copy(alpha = 0.15f) else cs.onSurfaceVariant.copy(alpha = 0.1f)
-    val contentColor = if (unlocked) MaterialTheme.colorScheme.secondary else cs.onSurfaceVariant.copy(alpha = 0.5f)
-    
-    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(80.dp)) {
-        Box(
-            modifier = Modifier.size(60.dp).background(bgColor, CircleShape),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(if (unlocked) "🏆" else "🔒", style = MaterialTheme.typography.titleLarge)
+private fun Metrics(first: Pair<String, String>, second: Pair<String, String>) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        listOf(first, second).forEach { (label, value) ->
+            Column(Modifier.weight(1f)) {
+                Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            }
         }
-        Spacer(modifier = Modifier.height(8.dp))
-        Text(name, style = MaterialTheme.typography.labelSmall, color = contentColor, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+    }
+}
+
+@Composable
+private fun BadgeRow(badge: Achievement) {
+    val cs = MaterialTheme.colorScheme
+    val earned = badge.unlocked
+    Surface(shape = MaterialTheme.shapes.large, color = if (earned) cs.primaryContainer else cs.surface) {
+        Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            SubcomposeAsyncImage(model = "file:///android_asset/badges/${badge.asset}.webp",
+                contentDescription = null, modifier = Modifier.size(68.dp).alpha(if (earned) 1f else .52f),
+                error = {
+                    val symbol = when (badge.asset) {
+                        "first_booking" -> Icons.Rounded.SportsSoccer
+                        "weekend_warrior" -> Icons.Rounded.CalendarMonth
+                        "early_bird" -> Icons.Rounded.WbSunny
+                        "night_owl" -> Icons.Rounded.NightsStay
+                        "team_captain" -> Icons.Rounded.Groups
+                        "regular_player" -> Icons.Rounded.MilitaryTech
+                        else -> Icons.Rounded.EmojiEvents
+                    }
+                    Box(Modifier.fillMaxSize().background(pitch, CircleShape), contentAlignment = Alignment.Center) {
+                        Icon(symbol, null, Modifier.size(34.dp), tint = mint)
+                    }
+                })
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(badge.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                Text(badge.goal, style = MaterialTheme.typography.bodySmall)
+                if (earned) {
+                    Text("Earned", style = MaterialTheme.typography.labelMedium, color = cs.primary)
+                } else {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        LinearProgressIndicator(progress = { badge.value.toFloat() / badge.target },
+                            modifier = Modifier.weight(1f), color = cs.primary, trackColor = cs.surfaceVariant)
+                        Spacer(Modifier.width(10.dp))
+                        Text("${badge.value}/${badge.target}", style = MaterialTheme.typography.labelMedium)
+                    }
+                }
+            }
+        }
     }
 }

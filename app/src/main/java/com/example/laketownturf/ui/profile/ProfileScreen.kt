@@ -147,8 +147,6 @@ fun ProfileScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp, vertical = 12.dp),
         ) {
-            com.example.laketownturf.ui.components.TurfHeader("Profile")
-            Spacer(Modifier.height(16.dp))
 
             // Avatar + Name
             Column(
@@ -363,7 +361,7 @@ fun ProfileScreen(
                             color = cs.onSurface
                         )
                         Text(
-                            text = "View your playing stats",
+                            text = "${stats.totalMatches} matches  ·  ${stats.unlockedBadges.size} of ${stats.badges.size} badges",
                             style = MaterialTheme.typography.bodySmall,
                             color = cs.onSurfaceVariant
                         )

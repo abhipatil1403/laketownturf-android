@@ -20,6 +20,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import com.example.laketownturf.utils.canIssueReceipt
+import com.example.laketownturf.utils.PdfReceiptGenerator
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -95,8 +99,6 @@ fun BookingsScreen(
                 .padding(padding)
                 .padding(horizontal = 16.dp, vertical = 12.dp)
         ) {
-            com.example.laketownturf.ui.components.TurfHeader("My bookings")
-            Spacer(Modifier.height(16.dp))
 
             if (uiState.isLoading) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -334,25 +336,39 @@ fun BookingCard(
                 }
             }
             
-            if (isConfirmed) {
+            if (isConfirmed || booking.status == BookingStatus.COMPLETED) {
                 Spacer(modifier = Modifier.height(16.dp))
                 val context = androidx.compose.ui.platform.LocalContext.current
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                val scope = rememberCoroutineScope()
+                var generating by remember(booking.razorpayPaymentId) { mutableStateOf(false) }
+                if (booking.canIssueReceipt()) {
                     LTTButton(
-                        text = "Receipt",
+                        text = if (generating) "Preparing receipt" else "Open receipt",
+                        isLoading = generating,
                         onClick = {
-                            val uri = com.example.laketownturf.utils.PdfReceiptGenerator.generateAndGetUri(context, booking)
-                            if (uri != null) {
-                                val intent = android.content.Intent(android.content.Intent.ACTION_VIEW).apply {
-                                    setDataAndType(uri, "application/pdf")
-                                    flags = android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+                            generating = true
+                            scope.launch {
+                                try {
+                                    val uri = PdfReceiptGenerator.generateAndGetUri(context, booking)
+                                    val intent = android.content.Intent(android.content.Intent.ACTION_VIEW).apply {
+                                        setDataAndType(uri, "application/pdf")
+                                        flags = android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+                                    }
+                                    context.startActivity(android.content.Intent.createChooser(intent, "Open receipt"))
+                                } catch (e: kotlinx.coroutines.CancellationException) {
+                                    throw e
+                                } catch (e: Exception) {
+                                    android.widget.Toast.makeText(context, "Could not verify the paid booking. Check your connection or contact the turf admin.", android.widget.Toast.LENGTH_LONG).show()
+                                } finally {
+                                    generating = false
                                 }
-                                context.startActivity(android.content.Intent.createChooser(intent, "Open Receipt PDF"))
                             }
                         },
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.fillMaxWidth()
                     )
-                    
+                    Spacer(Modifier.height(8.dp))
+                }
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilledIconButton(
                         onClick = {
                             val shareIntent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
