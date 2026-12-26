@@ -88,4 +88,39 @@ class ActivityReceiptTest {
             assertEquals(1, after.totalMatches)
         }
     }
+
+    @Test fun dayRollsAtMidnightAndKeepsChosenFutureDate() {
+        val today = now.toLocalDate()
+        val tomorrow = today.plusDays(1)
+        assertEquals(tomorrow, TurfClock.selection(today, today, tomorrow))
+        assertEquals(today.plusDays(4), TurfClock.selection(today.plusDays(4), today, tomorrow))
+        assertEquals(today.plusDays(9), TurfClock.selection(tomorrow, today, today.plusDays(9)))
+        val slot = Slot(date = paid.date, startTime = "07:00")
+        val start = today.atTime(7, 0)
+        assertFalse(slot.isPast(start.minusSeconds(1)))
+        assertTrue(slot.isPast(start))
+    }
+
+    @Test fun timeAloneUpdatesMatchStateAndProfileAcrossMonthBoundary() {
+        val cross = paid.copy(date = "2026-01-31", startTime = "23:30", endTime = "00:30")
+        val midnight = LocalDateTime.parse("2026-02-01T00:00")
+        assertEquals("CONFIRMED", cross.liveStatus(midnight.minusMinutes(31)))
+        assertEquals("IN PLAY", cross.liveStatus(midnight))
+        assertEquals("ENDED", cross.liveStatus(midnight.plusMinutes(30)))
+        assertEquals(0, playingStats(listOf(cross), midnight).totalMatches)
+        val after = playingStats(listOf(cross), midnight.plusMinutes(30))
+        assertEquals(midnight.toLocalDate(), after.today)
+        assertEquals(1, after.daily.getValue(midnight.toLocalDate().minusDays(1)).matches)
+        assertEquals(0, after.months.values.last().matches)
+    }
+
+    @Test fun cancellationUsesVenueTimeAndNeverExtendsPastKickoff() {
+        val start = now.toLocalDate().atTime(7, 0)
+        fun booked(minutes: Long) = paid.copy(timestamp =
+            start.minusMinutes(minutes).atZone(TurfClock.zone).toInstant().toEpochMilli())
+        assertEquals(start.minusHours(4), booked(600).cancellationDeadline())
+        assertEquals(start.minusMinutes(15), booked(30).cancellationDeadline())
+        assertEquals(start, booked(5).cancellationDeadline())
+        assertNull(paid.copy(status = BookingStatus.CANCELLED).cancellationDeadline())
+    }
 }

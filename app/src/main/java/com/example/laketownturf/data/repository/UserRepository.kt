@@ -121,16 +121,16 @@ class UserRepository(
         }
     }
 
-    /**
-     * Fetches all active users for autocomplete suggestions.
-     */
-    suspend fun getAllActiveUsers(): Result<List<User>> {
-        return try {
-            val snapshot = usersCollection.whereEqualTo("status", com.example.laketownturf.data.model.UserStatus.ACTIVE).get().await()
-            val users = snapshot.toObjects(User::class.java)
-            Result.success(users)
-        } catch (e: Exception) {
-            Result.failure(e)
-        }
+    fun observeActiveUsers(): Flow<List<User>> = callbackFlow {
+        val listener = usersCollection.whereEqualTo("status", com.example.laketownturf.data.model.UserStatus.ACTIVE)
+            .addSnapshotListener { snapshot, error ->
+                if (error != null) {
+                    trySend(emptyList())
+                    close()
+                } else {
+                    trySend(snapshot?.toObjects(User::class.java).orEmpty())
+                }
+            }
+        awaitClose { listener.remove() }
     }
 }

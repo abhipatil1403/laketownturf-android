@@ -1,5 +1,8 @@
 package com.example.laketownturf
 
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.Lifecycle
+import com.example.laketownturf.utils.TurfClock
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -54,6 +57,9 @@ class MainActivity : ComponentActivity(), PaymentResultWithDataListener {
 
         fetchFcmToken()
 
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) { TurfClock.runWhileVisible() }
+        }
         enableEdgeToEdge()
         setContent {
             val isDark by ThemePreference.isDarkMode.collectAsState()

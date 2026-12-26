@@ -1,5 +1,6 @@
 package com.example.laketownturf.ui.home
 
+import com.example.laketownturf.utils.TurfClock
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.laketownturf.data.model.Booking
@@ -38,7 +39,8 @@ data class PendingBooking(
 )
 
 data class HomeUiState(
-    val selectedDate: LocalDate = LocalDate.now(),
+    val minute: java.time.LocalDateTime = TurfClock.minutes.value,
+    val selectedDate: LocalDate = minute.toLocalDate(),
     val slots: List<Slot> = emptyList(),
     val isLoading: Boolean = false,
     val isBooking: Boolean = false,
@@ -111,27 +113,41 @@ class HomeViewModel(
         }
         
         fetchSlotsForDate(_uiState.value.selectedDate)
+        viewModelScope.launch {
+            TurfClock.minutes.collect { minute ->
+                val previous = _uiState.value
+                val day = minute.toLocalDate()
+                val selected = TurfClock.selection(previous.selectedDate, previous.minute.toLocalDate(), day)
+                _uiState.update { it.copy(minute = minute) }
+                if (selected != previous.selectedDate) {
+                    targetDeepLinkSlotId = null
+                    onDateSelected(selected)
+                } else if (previous.slots.isNotEmpty()) {
+                    calculateRecommendation(previous.slots)
+                }
+            }
+        }
         observeSettings()
         listenToPaymentResults()
         
         viewModelScope.launch {
-            val result = userRepository.getAllActiveUsers()
-            val users = result.getOrNull() ?: emptyList()
-            val players = users.map { user -> 
-                val rawFlat = user.flatNo
-                val block = if (user.type == com.example.laketownturf.data.model.UserType.SOCIETY && rawFlat.contains("-")) {
-                    rawFlat.substringBefore("-").trim()
-                } else {
-                    ""
+            userRepository.observeActiveUsers().collect { users ->
+                val players = users.map { user ->
+                    val rawFlat = user.flatNo
+                    val block = if (user.type == com.example.laketownturf.data.model.UserType.SOCIETY && rawFlat.contains("-")) {
+                        rawFlat.substringBefore("-").trim()
+                    } else {
+                        ""
+                    }
+                    val flat = if (user.type == com.example.laketownturf.data.model.UserType.SOCIETY && rawFlat.contains("-")) {
+                        rawFlat.substringAfter("-").trim()
+                    } else {
+                        rawFlat.trim()
+                    }
+                    Player(name = user.name, blockNo = block, flatNo = flat)
                 }
-                val flat = if (user.type == com.example.laketownturf.data.model.UserType.SOCIETY && rawFlat.contains("-")) {
-                    rawFlat.substringAfter("-").trim()
-                } else {
-                    rawFlat.trim()
-                }
-                Player(name = user.name, blockNo = block, flatNo = flat) 
+                _uiState.update { it.copy(allActiveUsers = players) }
             }
-            _uiState.update { it.copy(allActiveUsers = players) }
         }
     }
 
@@ -295,6 +311,12 @@ class HomeViewModel(
             return
         }
 
+        val state = _uiState.value
+        if (slot.isPast() || state.isMaintenanceActive ||
+            state.slots.none { it.slotId == slot.slotId && !it.isBooked && it.price == slot.price }) {
+            _uiState.update { it.copy(error = "This slot has changed. Please select an available time.") }
+            return
+        }
         val now = System.currentTimeMillis()
         if (now - lastBookingAttemptTime < 10000) {
             _uiState.update { it.copy(error = "Please wait a few seconds before trying again.") }
@@ -314,11 +336,14 @@ class HomeViewModel(
                     pendingBooking = null
                     return@launch
                 }
+                if (slot.isPast() || _uiState.value.isMaintenanceActive) {
+                    throw IllegalStateException("This time is no longer available.")
+                }
                 val amountInPaise = (totalAmount * 100).toInt()
                 val amountForApi = totalAmount.toInt()
                 val orderId = ApiClient.createRazorpayOrder(amountForApi)
                 
-                if (orderId != null) {
+                if (orderId != null && !slot.isPast() && !_uiState.value.isMaintenanceActive) {
                     _uiState.update { it.copy(
                         pendingPaymentOrder = PaymentOrderInfo(
                             orderId = orderId,
@@ -440,6 +465,7 @@ class HomeViewModel(
 
     fun toggleWaitlist(slot: Slot) {
         val uid = authRepository.currentUser?.uid ?: return
+        if (slot.isPast()) return
         _uiState.update { it.copy(togglingWaitlistForSlotId = slot.slotId) }
         viewModelScope.launch {
             val result = bookingRepository.toggleWaitlist(slot, uid)

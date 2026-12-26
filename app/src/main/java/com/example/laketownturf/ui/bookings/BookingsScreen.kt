@@ -1,5 +1,8 @@
 package com.example.laketownturf.ui.bookings
 
+import com.example.laketownturf.utils.TurfClock
+import com.example.laketownturf.utils.cancellationDeadline
+import com.example.laketownturf.utils.liveStatus
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -29,10 +32,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.laketownturf.data.model.Booking
-import java.time.LocalDateTime
-import java.time.LocalTime
-import java.time.ZoneId
-import java.time.Instant
 import com.example.laketownturf.data.model.BookingStatus
 import com.example.laketownturf.ui.components.LTTButton
 import com.example.laketownturf.utils.TimeUtils
@@ -73,9 +72,6 @@ fun BookingsScreen(
         com.example.laketownturf.utils.PdfReceiptGenerator.warmTemplate(application)
     }
 
-    LaunchedEffect(Unit) {
-        viewModel.fetchUserBookings()
-    }
     
     LaunchedEffect(uiState.error) {
         uiState.error?.let {
@@ -152,62 +148,34 @@ fun BookingCard(
         else -> MaterialTheme.colorScheme.secondary
     }
     
-    val statusText = when (booking.status) {
-        BookingStatus.PENDING_VERIFICATION -> "PENDING"
-        else -> booking.status.uppercase()
-    }
+    val minute by TurfClock.minutes.collectAsState()
+    val statusText = remember(booking, minute) { booking.liveStatus(minute) }
+    val deadline = remember(booking) { booking.cancellationDeadline() }
+    val currentTime = if (deadline != null && minute < deadline) {
+        TurfClock.seconds.collectAsState().value
+    } else minute
+    val canCancel = deadline != null && currentTime < deadline
+    val timeRemainingString = if (canCancel) {
+        val duration = java.time.Duration.between(currentTime, deadline)
+        val totalSeconds = duration.seconds + if (duration.nano == 0) 0 else 1
+        val days = totalSeconds / 86400
+        val hours = (totalSeconds % 86400) / 3600
+        val minutes = (totalSeconds % 3600) / 60
+        val seconds = totalSeconds % 60
 
-    val slotStartDateTime = try {
-        LocalDateTime.of(LocalDate.parse(booking.date), LocalTime.parse(booking.startTime))
-    } catch (e: Exception) { null }
-
-    val bookingTime = try {
-        java.time.Instant.ofEpochMilli(booking.timestamp).atZone(java.time.ZoneId.systemDefault()).toLocalDateTime()
-    } catch(e: Exception) { null }
-
-    var currentTime by remember { mutableStateOf(LocalDateTime.now()) }
-    
-    LaunchedEffect(Unit) {
-        while(true) {
-            kotlinx.coroutines.delay(1000)
-            currentTime = LocalDateTime.now()
+        if (days > 0) {
+            String.format(java.util.Locale.getDefault(), "%dd %02d:%02d:%02d", days, hours, minutes, seconds)
+        } else if (hours > 0) {
+            String.format(java.util.Locale.getDefault(), "%02d:%02d:%02d", hours, minutes, seconds)
+        } else {
+            String.format(java.util.Locale.getDefault(), "%02d:%02d", minutes, seconds)
         }
-    }
-
-    var canCancel = false
-    var timeRemainingString = ""
-    
-    if (slotStartDateTime != null && bookingTime != null && (isConfirmed || booking.status == BookingStatus.PENDING_VERIFICATION)) {
-        val rule1 = slotStartDateTime.minusHours(4)
-        val rule2 = bookingTime.plusMinutes(15)
-        var deadline = if (rule1.isAfter(rule2)) rule1 else rule2
-        
-        if (deadline.isAfter(slotStartDateTime)) {
-            deadline = slotStartDateTime
-        }
-        
-        if (currentTime.isBefore(deadline)) {
-            canCancel = true
-            val duration = java.time.Duration.between(currentTime, deadline)
-            val totalSeconds = duration.seconds
-            val days = totalSeconds / 86400
-            val hours = (totalSeconds % 86400) / 3600
-            val minutes = (totalSeconds % 3600) / 60
-            val seconds = totalSeconds % 60
-            
-            timeRemainingString = if (days > 0) {
-                String.format(java.util.Locale.getDefault(), "%dd %02d:%02d:%02d", days, hours, minutes, seconds)
-            } else if (hours > 0) {
-                String.format(java.util.Locale.getDefault(), "%02d:%02d:%02d", hours, minutes, seconds)
-            } else {
-                String.format(java.util.Locale.getDefault(), "%02d:%02d", minutes, seconds)
-            }
-        }
-    }
+    } else ""
 
     var showCancelDialog by remember { mutableStateOf(false) }
 
-    if (showCancelDialog) {
+    LaunchedEffect(canCancel) { if (!canCancel) showCancelDialog = false }
+    if (showCancelDialog && canCancel) {
         var wasCancelling by remember { mutableStateOf(false) }
         
         LaunchedEffect(isCancelling) {
@@ -262,6 +230,7 @@ fun BookingCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
+                    modifier = Modifier.weight(1f),
                     text = parsedDate,
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.ExtraBold,
