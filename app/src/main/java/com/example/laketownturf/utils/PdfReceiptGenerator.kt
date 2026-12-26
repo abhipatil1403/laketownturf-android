@@ -101,12 +101,12 @@ object PdfReceiptGenerator {
         }
         field(data.number, 350, 346, 945, 38)
         field(data.issued, 1115, 346, 1390, 38)
-        field(data.bookingDate, 362, 425, 698, 38)
-        field(data.timing, 1044, 425, 1384, 36)
-        field(data.name, 209, 518, 1384, 40)
-        field(data.flat, 236, 618, 490, 38)
-        field(data.purpose, 617, 618, 1384, 38)
-        field(data.words, 421, 719, 1384, 36)
+        field(data.bookingDate, 362, 428, 698, 38)
+        field(data.timing, 1044, 428, 1384, 36)
+        field(data.name, 209, 526, 1384, 40)
+        field(data.flat, 236, 633, 490, 38)
+        field(data.purpose, 617, 633, 1384, 38)
+        field(data.words, 421, 750, 1384, 36)
         pen.typeface = Typeface.DEFAULT_BOLD
         field(data.amount, 209, 953, 580, 62)
     }
