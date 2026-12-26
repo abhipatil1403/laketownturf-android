@@ -32,7 +32,8 @@ object PdfReceiptGenerator {
         val dir = File(context.cacheDir, "receipts").apply { mkdirs() }
         val file = File.createTempFile("Turf_", ".pdf", dir)
         try {
-            PdfDocument().use { pdf ->
+            val pdf = PdfDocument()
+            try {
                 val page = pdf.startPage(PdfDocument.PageInfo.Builder(728, 540, 1).create())
                 try {
                     draw(context, page.canvas, data)
@@ -40,6 +41,8 @@ object PdfReceiptGenerator {
                     pdf.finishPage(page)
                 }
                 file.outputStream().use { pdf.writeTo(it) }
+            } finally {
+                pdf.close()
             }
             FileProvider.getUriForFile(context, context.packageName + ".fileprovider", file)
         } catch (e: Exception) {
