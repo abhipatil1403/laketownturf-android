@@ -670,7 +670,8 @@ fun ProfileScreen(
                 modifier = Modifier.fillMaxWidth(),
             )
             
-            Text("created by abhishek", modifier = Modifier.fillMaxWidth().padding(top = 16.dp), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant.copy(alpha = 0.65f))
+            Spacer(modifier = Modifier.height(40.dp))
+            Text("Created by Abhishek", modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant.copy(alpha = 0.65f))
             Text("Crafted indigenously for our society", modifier = Modifier.fillMaxWidth().padding(top = 3.dp), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant.copy(alpha = 0.65f))
             Spacer(modifier = Modifier.height(32.dp))
         }
