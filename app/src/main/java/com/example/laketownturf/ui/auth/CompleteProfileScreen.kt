@@ -53,6 +53,7 @@ import com.example.laketownturf.ui.components.LTTTextField
 fun CompleteProfileScreen(
     viewModel: CompleteProfileViewModel,
     onProfileComplete: () -> Unit,
+    onSignOut: () -> Unit,
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -90,29 +91,38 @@ fun CompleteProfileScreen(
                 horizontalAlignment = Alignment.Start,
             ) {
                 Text(
-                    text = "Hi ${uiState.name.split(" ").firstOrNull() ?: "there"}!",
+                    text = "Player details",
                     style = MaterialTheme.typography.headlineLarge,
                     fontWeight = FontWeight.ExtraBold,
                     color = cs.onBackground,
                 )
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = "Complete your profile",
+                    text = uiState.email,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = cs.primary,
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = "Please provide a few more details so we can get you set up.",
+                    text = "Complete your profile to request approval for bookings.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = cs.onSurfaceVariant,
                 )
             }
 
-            Spacer(modifier = Modifier.height(40.dp))
+            androidx.compose.material3.TextButton(onClick = onSignOut, enabled = !uiState.isLoading) {
+                Text("Use another account")
+            }
+            Spacer(modifier = Modifier.height(12.dp))
 
-            // Form
+            LTTTextField(
+                value = uiState.name,
+                onValueChange = viewModel::onNameChange,
+                label = "Full name",
+                keyboardCapitalization = KeyboardCapitalization.Words,
+            )
+            Spacer(Modifier.height(16.dp))
             LTTTextField(
                 value = uiState.phone,
                 onValueChange = viewModel::onPhoneChange,
@@ -277,7 +287,7 @@ fun CompleteProfileScreen(
                 text = "Submit for Verification",
                 onClick = viewModel::submitProfile,
                 isLoading = uiState.isLoading,
-                enabled = uiState.phone.length == 10 && 
+                enabled = uiState.name.isNotBlank() && uiState.phone.length == 10 &&
                           uiState.isAgreedToTerms &&
                           ((uiState.type == UserType.OUTSIDER && uiState.address.isNotBlank()) || 
                            (uiState.type == UserType.SOCIETY && uiState.flatNo.isNotBlank() && uiState.blockNo.isNotBlank())),

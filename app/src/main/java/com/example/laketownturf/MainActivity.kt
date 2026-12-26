@@ -52,7 +52,6 @@ class MainActivity : ComponentActivity(), PaymentResultWithDataListener {
 
         handleIntent(intent)
 
-        askNotificationPermission()
         fetchFcmToken()
 
         enableEdgeToEdge()
@@ -64,7 +63,12 @@ class MainActivity : ComponentActivity(), PaymentResultWithDataListener {
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background,
                 ) {
-                    AppNavigation()
+                    AppNavigation(onPlayerReady = {
+                        if (!requestedNotifications) {
+                            requestedNotifications = true
+                            askNotificationPermission()
+                        }
+                    })
                 }
             }
         }
@@ -82,6 +86,8 @@ class MainActivity : ComponentActivity(), PaymentResultWithDataListener {
             intent.data = Uri.parse(link)
         }
     }
+
+    private var requestedNotifications = false
 
     private fun askNotificationPermission() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {

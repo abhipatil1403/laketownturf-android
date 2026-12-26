@@ -5,7 +5,7 @@ import androidx.credentials.CredentialManager
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialException
 import com.example.laketownturf.R
-import com.google.android.libraries.identity.googleid.GetGoogleIdOption
+import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
@@ -55,9 +55,7 @@ class AuthRepository(
             val hashedNonce = generateHashedNonce()
             val webClientId = context.getString(R.string.default_web_client_id)
 
-            val googleIdOption = GetGoogleIdOption.Builder()
-                .setFilterByAuthorizedAccounts(false)
-                .setServerClientId(webClientId)
+            val googleIdOption = GetSignInWithGoogleOption.Builder(webClientId)
                 .setNonce(hashedNonce)
                 .build()
 
@@ -93,6 +91,16 @@ class AuthRepository(
         } catch (e: Exception) {
             Result.failure(e)
         }
+    }
+
+    suspend fun authenticateEmail(email: String, password: String, create: Boolean): FirebaseUser {
+        val result = if (create) auth.createUserWithEmailAndPassword(email, password).await()
+                     else auth.signInWithEmailAndPassword(email, password).await()
+        return checkNotNull(result.user)
+    }
+
+    suspend fun resetPassword(email: String) {
+        auth.sendPasswordResetEmail(email).await()
     }
 
     /** Signs the current user out. */

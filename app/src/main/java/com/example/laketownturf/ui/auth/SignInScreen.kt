@@ -1,160 +1,152 @@
 package com.example.laketownturf.ui.auth
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.Crossfade
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.input.*
 import androidx.compose.ui.unit.dp
-import com.example.laketownturf.ui.components.TurfHeader
+import com.example.laketownturf.R
+import com.example.laketownturf.ui.components.*
 
 @Composable
-fun SignInScreen(
-    viewModel: SignInViewModel,
-    onSignInSuccess: (SignInResult) -> Unit,
-) {
-    val uiState by viewModel.uiState.collectAsState()
-    val snackbarHostState = remember { SnackbarHostState() }
+fun SignInScreen(viewModel: SignInViewModel, onSignInSuccess: (SignInResult) -> Unit) {
+    val state by viewModel.uiState.collectAsState()
     val context = LocalContext.current
+    val focus = LocalFocusManager.current
+    var mode by rememberSaveable { mutableStateOf<AccessMode?>(null) }
+    var email by rememberSaveable { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var showPassword by remember { mutableStateOf(false) }
+    val busy = state.isLoading
     val cs = MaterialTheme.colorScheme
-
-    // Handle sign-in results
-    LaunchedEffect(uiState.signInResult) {
-        uiState.signInResult?.let { result ->
-            onSignInSuccess(result)
-        }
+    fun switch(next: AccessMode?) {
+        if (busy) return
+        focus.clearFocus()
+        password = ""
+        showPassword = false
+        viewModel.clearError()
+        mode = next
+    }
+    fun back() = switch(if (mode == AccessMode.SIGN_IN) null else AccessMode.SIGN_IN)
+    BackHandler(enabled = mode != null) { back() }
+    LaunchedEffect(state.signInResult) {
+        state.signInResult?.let { password = ""; onSignInSuccess(it) }
     }
 
-    // Handle errors
-    LaunchedEffect(uiState.error) {
-        uiState.error?.let {
-            snackbarHostState.showSnackbar(it)
-            viewModel.clearError()
-        }
-    }
-
-    Scaffold(
-        snackbarHost = { SnackbarHost(snackbarHostState) },
-        containerColor = cs.background,
-    ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .verticalScroll(androidx.compose.foundation.rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 24.dp),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Box(Modifier.widthIn(max = 440.dp)) {
-                TurfHeader("Lake Town Turf", "PLAYER ACCESS")
+    Crossfade(targetState = mode == null, label = "Player access") { landing ->
+        if (landing) {
+            TurfLanding { switch(AccessMode.SIGN_IN) }
+        } else {
+            val screen = mode ?: AccessMode.SIGN_IN
+            val create = screen == AccessMode.CREATE
+            val reset = screen == AccessMode.RESET
+            fun submit() {
+                focus.clearFocus()
+                viewModel.emailAction(email, password, screen)
             }
-            Spacer(Modifier.height(28.dp))
-            // Logo
-            Box(
-                modifier = Modifier
-                    .size(100.dp)
-                    .background(
-                        color = cs.primary.copy(alpha = 0.12f),
-                        shape = MaterialTheme.shapes.extraLarge,
-                    ),
-                contentAlignment = Alignment.Center,
-            ) {
-                androidx.compose.foundation.Image(
-                    painter = androidx.compose.ui.res.painterResource(id = com.example.laketownturf.R.drawable.logo),
-                    contentDescription = null,
-                    modifier = Modifier.size(56.dp),
-                    contentScale = androidx.compose.ui.layout.ContentScale.Fit
-                )
-            }
-
-            Spacer(modifier = Modifier.height(20.dp))
-
-            // Welcome Text
-            Text(
-                text = "Welcome",
-                style = MaterialTheme.typography.headlineLarge,
-                fontWeight = FontWeight.Bold,
-                color = cs.onBackground,
-            )
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            Text(
-                text = "Sign in to book a slot and manage your games.",
-                modifier = Modifier.widthIn(max = 300.dp),
-                style = MaterialTheme.typography.bodyLarge,
-                color = cs.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                lineHeight = MaterialTheme.typography.bodyLarge.lineHeight,
-            )
-
-            Spacer(modifier = Modifier.height(28.dp))
-
-            androidx.compose.material3.Button(
-                onClick = { viewModel.signInWithGoogle(context) },
-                enabled = !uiState.isLoading,
-                modifier = Modifier
-                    .widthIn(max = 440.dp)
-                    .fillMaxWidth()
-                    .heightIn(min = 52.dp),
-                border = androidx.compose.foundation.BorderStroke(1.dp, cs.outline),
-                shape = MaterialTheme.shapes.medium,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = cs.surface,
-                    contentColor = cs.onSurface,
-                ),
-            ) {
-                if (!uiState.isLoading) {
-                    androidx.compose.material3.Icon(
-                        painter = androidx.compose.ui.res.painterResource(id = com.example.laketownturf.R.drawable.ic_google_logo),
-                        contentDescription = null,
-                        modifier = Modifier.size(24.dp),
-                        tint = androidx.compose.ui.graphics.Color.Unspecified
-                    )
-                    Spacer(modifier = Modifier.width(12.dp))
-                } else {
-                    CircularProgressIndicator(
-                        color = cs.primary,
-                        modifier = Modifier.size(20.dp),
-                        strokeWidth = 2.dp
-                    )
-                    Spacer(modifier = Modifier.width(12.dp))
+            Box(Modifier.fillMaxSize().safeDrawingPadding().imePadding(), contentAlignment = Alignment.TopCenter) {
+                Column(Modifier.widthIn(max = 500.dp).fillMaxSize()
+                    .verticalScroll(rememberScrollState()).padding(horizontal = 22.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = { back() }, enabled = !busy) {
+                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back")
+                        }
+                        Text("Lake Town Turf", style = MaterialTheme.typography.titleMedium)
+                    }
+                    TurfHeader(when (screen) {
+                        AccessMode.SIGN_IN -> "Welcome back"
+                        AccessMode.CREATE -> "Join the squad"
+                        AccessMode.RESET -> "Reset password"
+                    }, "PLAYER ACCESS")
+                    if (!reset) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf(AccessMode.SIGN_IN, AccessMode.CREATE).forEach { option ->
+                                val selected = option == screen
+                                Surface(selected = selected, onClick = { if (!selected) switch(option) },
+                                    enabled = !busy, modifier = Modifier.weight(1f),
+                                    shape = MaterialTheme.shapes.medium,
+                                    color = if (selected) cs.primaryContainer else cs.surface,
+                                    contentColor = if (selected) cs.onPrimaryContainer else cs.onSurfaceVariant) {
+                                    Box(Modifier.heightIn(min = 48.dp).padding(6.dp), contentAlignment = Alignment.Center) {
+                                        Text(if (option == AccessMode.CREATE) "Create account" else "Sign in",
+                                            style = MaterialTheme.typography.labelLarge)
+                                    }
+                                }
+                            }
+                        }
+                        OutlinedButton(onClick = {
+                            focus.clearFocus()
+                            password = ""
+                            showPassword = false
+                            viewModel.signInWithGoogle(context)
+                        }, enabled = !busy, shape = MaterialTheme.shapes.medium,
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp)) {
+                            Image(painterResource(R.drawable.ic_google_logo), null, Modifier.size(22.dp))
+                            Spacer(Modifier.width(12.dp))
+                            Text("Continue with Google", color = cs.onSurface)
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            HorizontalDivider(Modifier.weight(1f))
+                            Text("or use email", Modifier.padding(horizontal = 14.dp),
+                                style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+                            HorizontalDivider(Modifier.weight(1f))
+                        }
+                    } else {
+                        Text("Enter your account email to request a password reset link.")
+                    }
+                    if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    state.error?.let { Text(it, color = cs.error, style = MaterialTheme.typography.bodyMedium) }
+                    state.notice?.let { Text(it, color = cs.primary, style = MaterialTheme.typography.bodyMedium) }
+                    LTTTextField(email, { email = it; viewModel.clearError() }, "Email address",
+                        keyboardType = KeyboardType.Email, enabled = !busy,
+                        imeAction = if (reset) ImeAction.Done else ImeAction.Next,
+                        onImeAction = { if (reset) submit() else focus.moveFocus(FocusDirection.Down) })
+                    if (!reset) {
+                        LTTTextField(password, { password = it; viewModel.clearError() }, "Password",
+                            enabled = !busy, keyboardType = KeyboardType.Password,
+                            visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
+                            trailingIcon = {
+                                IconButton(onClick = { showPassword = !showPassword }) {
+                                    Icon(if (showPassword) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                                        if (showPassword) "Hide password" else "Show password")
+                                }
+                            }, imeAction = ImeAction.Done, onImeAction = { submit() })
+                        if (create) {
+                            Text("Use at least 6 characters. New players need admin approval before booking.",
+                                style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+                        } else {
+                            TextButton(onClick = { switch(AccessMode.RESET) }, enabled = !busy,
+                                modifier = Modifier.align(Alignment.End)) { Text("Forgot password?") }
+                        }
+                    }
+                    Button(onClick = { submit() }, enabled = !busy, shape = MaterialTheme.shapes.medium,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp)) {
+                        Text(when (screen) {
+                            AccessMode.CREATE -> "Create account"
+                            AccessMode.SIGN_IN -> "Sign in"
+                            AccessMode.RESET -> "Send reset link"
+                        })
+                    }
+                    if (reset) TextButton(onClick = { back() }, enabled = !busy) { Text("Back to sign in") }
                 }
-                Text(
-                    text = if (uiState.isLoading) "Signing in..." else "Continue with Google",
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold,
-                )
             }
-
-
         }
     }
 }
