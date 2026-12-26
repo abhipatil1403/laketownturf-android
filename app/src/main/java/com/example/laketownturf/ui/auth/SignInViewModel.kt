@@ -46,7 +46,7 @@ sealed class SignInResult {
     data object Active : SignInResult()
     /** User is pending admin approval. */
     data object Pending : SignInResult()
-    /** No user document found â€” new user needs to complete their profile. */
+    /** No user document found Ã¢â‚¬â€ new user needs to complete their profile. */
     data object NoAccount : SignInResult()
 }
 
@@ -99,11 +99,11 @@ class SignInViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (_: GetCredentialCancellationException) {
-                _uiState.update { it.copy(error = "Google sign-in didn’t finish. Try again or use email.") }
+                _uiState.update { it.copy(error = "Google sign-in didnâ€™t finish. Try again or use email.") }
             } catch (e: Exception) {
                 val message = when (e) {
                     is NoCredentialException -> "No Google account available. Add an account in Android Settings or use email."
-                    is GetCredentialException -> "Google couldn’t verify this app. Check Google Play services and the app’s signing certificate."
+                    is GetCredentialException -> "Google couldnâ€™t verify this app. Check Google Play services and the appâ€™s signing certificate."
                     is FirebaseNetworkException -> "Check your internet connection and try again."
                     is FirebaseTooManyRequestsException -> "Too many attempts. Try again later."
                     is FirebaseAuthException -> when (e.errorCode) {
@@ -114,7 +114,7 @@ class SignInViewModel(
                         "ERROR_USER_DISABLED" -> "Your account is disabled. Contact the turf admin."
                         "ERROR_INVALID_EMAIL" -> "Check your email address."
                         "ERROR_WRONG_PASSWORD", "ERROR_INVALID_CREDENTIAL", "ERROR_USER_NOT_FOUND", "ERROR_INVALID_LOGIN_CREDENTIALS" ->
-                            if (source == AuthAction.GOOGLE) "Firebase couldn’t verify your Google account. Check the app’s Google configuration."
+                            if (source == AuthAction.GOOGLE) "Firebase couldnâ€™t verify your Google account. Check the appâ€™s Google configuration."
                             else "Check your email and password."
                         else -> "Could not authenticate. Please try again."
                     }
@@ -147,8 +147,8 @@ class SignInViewModel(
         if (result == null || result.isFailure) {
             val exception = result?.exceptionOrNull() as? FirebaseFirestoreException
             val message = if (exception?.code == FirebaseFirestoreException.Code.PERMISSION_DENIED)
-                "You’re signed in, but access to your profile was denied. Contact the turf admin."
-            else "You’re signed in. Check your connection and try loading your profile again."
+                "Youâ€™re signed in, but access to your profile was denied. Contact the turf admin."
+            else "Youâ€™re signed in. Check your connection and try loading your profile again."
             _uiState.update { it.copy(error = message, retryProfile = true) }
             return
         }

@@ -92,7 +92,7 @@ fun SignInScreen(viewModel: SignInViewModel, onSignInSuccess: (SignInResult) -> 
                         fontWeight = FontWeight.Bold
                     )
                     if (retrying) {
-                        Text(state.error ?: "Loading your player profile…", style = MaterialTheme.typography.bodyLarge)
+                        Text(state.error ?: "Loading your player profileâ€¦", style = MaterialTheme.typography.bodyLarge)
                         Button(onClick = viewModel::retryProfile, enabled = !busy, shape = MaterialTheme.shapes.medium,
                             modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp)) {
                             ActionLabel("Try again", busy)
