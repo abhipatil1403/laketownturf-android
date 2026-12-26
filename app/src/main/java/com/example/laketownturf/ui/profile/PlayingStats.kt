@@ -10,6 +10,7 @@ import java.time.temporal.TemporalAdjusters
 import java.util.Locale
 
 data class Achievement(val asset: String, val title: String, val goal: String, val value: Int, val target: Int) {
+    val progress get() = (value.toFloat() / target).coerceIn(0f, 1f)
     val unlocked get() = value >= target
 }
 
@@ -26,7 +27,8 @@ data class PeriodStats(
 
 data class UserStats(
     val lifetime: PeriodStats, val months: Map<YearMonth, PeriodStats>,
-    val currentStreak: Int, val badges: List<Achievement>
+    val currentStreak: Int, val badges: List<Achievement>,
+    val today: LocalDate, val daily: Map<LocalDate, PeriodStats>
 ) {
     val totalMatches get() = lifetime.matches
     val unlockedBadges get() = badges.filter { it.unlocked }
@@ -83,5 +85,5 @@ fun playingStats(bookings: List<Booking>, now: LocalDateTime = LocalDateTime.now
         Achievement("team_captain", "Team Captain", "Bring 10 guests", all.guests, 10),
         Achievement("regular_player", "Regular Player", "Play 50 matches", all.matches, 50),
         Achievement("club_100", "100 Match Club", "Play 100 matches", all.matches, 100)
-    ) + bookingBadges)
+    ) + bookingBadges, now.toLocalDate(), sessions.groupBy { it.date }.mapValues { it.value.summary() })
 }
