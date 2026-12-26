@@ -158,7 +158,13 @@ private fun BadgeRow(badge: Achievement) {
                         else -> Icons.Rounded.EmojiEvents
                     }
                     Box(Modifier.fillMaxSize().background(pitch, CircleShape), contentAlignment = Alignment.Center) {
-                        Icon(symbol, null, Modifier.size(34.dp), tint = mint)
+                        if (badge.asset.startsWith("bookings_")) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Icon(Icons.Rounded.ConfirmationNumber, null, Modifier.size(20.dp), tint = mint)
+                                Text(badge.target.toString(), color = mint, fontWeight = FontWeight.Black,
+                                    style = MaterialTheme.typography.titleLarge)
+                            }
+                        } else Icon(symbol, null, Modifier.size(34.dp), tint = mint)
                     }
                 })
             Spacer(Modifier.width(14.dp))
