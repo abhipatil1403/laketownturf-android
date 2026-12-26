@@ -1,5 +1,14 @@
 package com.example.laketownturf.navigation
 
+import android.net.Uri
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.key
+import androidx.navigation.compose.currentBackStackEntryAsState
+import com.google.firebase.firestore.Source
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxSize
@@ -63,63 +72,102 @@ object Routes {
  * Determines the start destination based on auth state and user status.
  */
 @Composable
-fun AppNavigation(onPlayerReady: () -> Unit = {}) {
-    val navController = rememberNavController()
-    val authRepository = remember { AuthRepository() }
-    val userRepository = remember { UserRepository() }
-
-    var landingSeen by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
-    // Determine start destination based on auth state
-    var startDestination by remember { mutableStateOf<String?>(null) }
-    var isCheckingAuth by remember { mutableStateOf(true) }
-
+fun AppNavigation(
+    themeReady: Deferred<Unit>,
+    onRouteReady: () -> Unit,
+    pendingLink: Uri?,
+    consumeLink: () -> Unit,
+    onPlayerReady: () -> Unit,
+) {
+    val authRepository = remember { lazy { AuthRepository() } }
+    val userRepository = remember { lazy { UserRepository() } }
     var retry by remember { mutableStateOf(0) }
+    var loadingProfile by remember { mutableStateOf(false) }
     var lookupFailed by remember { mutableStateOf(false) }
+    var initial by remember { mutableStateOf<Pair<String?, String>?>(null) }
+
     LaunchedEffect(retry) {
-        val currentUser = authRepository.currentUser
-        startDestination = if (currentUser == null) {
-            Routes.SIGN_IN
+        val uid = withContext(Dispatchers.IO) { authRepository.value.currentUser?.uid }
+        val cached = uid?.let {
+            withContext(Dispatchers.IO) {
+                userRepository.value.getUser(it, Source.CACHE).getOrNull()
+            }
+        }
+        themeReady.await()
+        if (uid == null) {
+            initial = null to Routes.SIGN_IN
+        } else if (cached != null) {
+            initial = uid to profileRoute(cached.status)
         } else {
-            // Check user status in Firestore
-            val userResult = userRepository.getUser(currentUser.uid)
-            if (userResult.isFailure) {
+            // Only a successful server read can establish that a profile does not exist.
+            loadingProfile = true
+            val result = withTimeoutOrNull(10_000) {
+                withContext(Dispatchers.IO) { userRepository.value.getUser(uid, Source.SERVER) }
+            }
+            if (result == null || result.isFailure) {
                 lookupFailed = true
-                return@LaunchedEffect
+            } else {
+                initial = uid to profileRoute(result.getOrNull()?.status)
             }
-            val user = userResult.getOrNull()
-            when {
-                user == null -> Routes.COMPLETE_PROFILE
-                user.status == UserStatus.ACTIVE -> Routes.HOME
-                else -> Routes.PENDING
-            }
+            loadingProfile = false
         }
-        isCheckingAuth = false
     }
 
-    if (lookupFailed) {
-        Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("Could not load your player profile.")
-            Button(onClick = { lookupFailed = false; retry++ }) { Text("Try again") }
-            Button(onClick = { authRepository.signOut(); lookupFailed = false; retry++ }) { Text("Sign out") }
+    val launch = initial
+    if (launch == null) {
+        if (loadingProfile || lookupFailed) {
+            Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally) {
+                if (lookupFailed) {
+                    Text("Could not load your player profile. Check your connection.")
+                    Button(onClick = { lookupFailed = false; loadingProfile = true; retry++ }) { Text("Try again") }
+                } else {
+                    Text("Connecting to your player profile…")
+                }
+                Button(onClick = {
+                    authRepository.value.signOut()
+                    consumeLink()
+                    lookupFailed = false
+                    loadingProfile = false
+                    retry++
+                }) { Text("Sign out") }
+            }
+            SideEffect(onRouteReady)
         }
         return
     }
-    if (isCheckingAuth || startDestination == null) {
-        // Show nothing (or splash) while checking auth
-        androidx.compose.foundation.layout.Box(
-            modifier = Modifier.background(MaterialTheme.colorScheme.background)
-        ) {}
-        return
+    // A restored back stack belongs only to the same player and access level.
+    key(launch.first, launch.second) {
+        PlayerGraph(launch.second, authRepository.value, userRepository, onRouteReady,
+            pendingLink, consumeLink, onPlayerReady)
     }
+}
 
+internal fun profileRoute(status: String?) = when (status) {
+    null -> Routes.COMPLETE_PROFILE
+    UserStatus.ACTIVE -> Routes.HOME
+    else -> Routes.PENDING
+}
+
+@Composable
+private fun PlayerGraph(
+    startDestination: String,
+    authRepository: AuthRepository,
+    users: Lazy<UserRepository>,
+    onRouteReady: () -> Unit,
+    pendingLink: Uri?,
+    consumeLink: () -> Unit,
+    onPlayerReady: () -> Unit,
+) {
+    val navController = rememberNavController()
+    var landingSeen by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     // Global real-time observer to kick out revoked users or admit approved users instantly
     val session by remember { authRepository.observeAuthState() }.collectAsState(authRepository.currentUser)
     LaunchedEffect(session?.uid) {
         val uid = session?.uid
         if (uid != null) {
             try {
-                userRepository.observeUser(uid).collect { user ->
+                users.value.observeUser(uid).collect { user ->
                     if (user != null) {
                         val currentRoute = navController.currentDestination?.route
                         if (user.status != UserStatus.ACTIVE) {
@@ -143,10 +191,29 @@ fun AppNavigation(onPlayerReady: () -> Unit = {}) {
         }
     }
 
-    val allowLaunchLinks = startDestination == Routes.HOME
+    val entry by navController.currentBackStackEntryAsState()
+    val route = entry?.destination?.route
+    if (route != null) SideEffect(onRouteReady)
+    LaunchedEffect(route, pendingLink, session?.uid) {
+        if (route?.startsWith("main/") != true) return@LaunchedEffect
+        if (session == null) {
+            navController.navigate(Routes.SIGN_IN) { popUpTo(navController.graph.id) }
+            return@LaunchedEffect
+        }
+        onPlayerReady()
+        if (pendingLink != null) {
+            consumeLink()
+            if (navController.graph.hasDeepLink(pendingLink)) {
+                navController.navigate(pendingLink, androidx.navigation.navOptions {
+                    popUpTo(Routes.HOME_ROUTE)
+                    launchSingleTop = true
+                })
+            }
+        }
+    }
     NavHost(
         navController = navController,
-        startDestination = startDestination!!,
+        startDestination = startDestination,
     ) {
         // ── Auth Screens ──────────────────────────────────────────
 
@@ -207,7 +274,7 @@ fun AppNavigation(onPlayerReady: () -> Unit = {}) {
             LaunchedEffect(Unit) {
                 val uid = authRepository.currentUser?.uid
                 if (uid != null) {
-                    userRepository.observeUser(uid).collect { user ->
+                    users.value.observeUser(uid).collect { user ->
                         if (user != null) {
                             userStatus = user.status
                             userReason = user.revocationReason
@@ -238,7 +305,7 @@ fun AppNavigation(onPlayerReady: () -> Unit = {}) {
                         isRefreshing = true
                         val uid = authRepository.currentUser?.uid
                         if (uid != null) {
-                            val result = userRepository.getUser(uid)
+                            val result = users.value.getUser(uid)
                             val user = result.getOrNull()
                             if (user != null) {
                                 userStatus = user.status
@@ -271,21 +338,16 @@ fun AppNavigation(onPlayerReady: () -> Unit = {}) {
                 androidx.navigation.navArgument("date") { type = androidx.navigation.NavType.StringType; nullable = true; defaultValue = null },
                 androidx.navigation.navArgument("slotId") { type = androidx.navigation.NavType.StringType; nullable = true; defaultValue = null }
             ),
-            deepLinks = if (!allowLaunchLinks) emptyList() else listOf(
+            deepLinks = listOf(
                 navDeepLink { uriPattern = "laketownturf://home?date={date}&slotId={slotId}" },
                 navDeepLink { uriPattern = "laketownturf://invite?date={date}&slotId={slotId}" },
                 navDeepLink { uriPattern = "https://lake-town-turf-admin.netlify.app/home?date={date}&slotId={slotId}" },
                 navDeepLink { uriPattern = "https://lake-town-turf-admin.netlify.app/invite?date={date}&slotId={slotId}" }
             )
         ) { backStackEntry ->
-            LaunchedEffect(Unit) { onPlayerReady() }
             val date = backStackEntry.arguments?.getString("date")
             val slotId = backStackEntry.arguments?.getString("slotId")
             
-            // Clear arguments after reading them so clicking 'Home' later doesn't re-trigger deep link state
-            backStackEntry.arguments?.remove("date")
-            backStackEntry.arguments?.remove("slotId")
-
             MainScreenWithBottomNav(navController = navController, currentTab = BottomNavItem.HOME, deepLinkDate = date, deepLinkSlotId = slotId)
         }
 
@@ -294,7 +356,7 @@ fun AppNavigation(onPlayerReady: () -> Unit = {}) {
             arguments = listOf(
                 androidx.navigation.navArgument("bookingId") { type = androidx.navigation.NavType.StringType; nullable = true; defaultValue = null }
             ),
-            deepLinks = if (!allowLaunchLinks) emptyList() else listOf(
+            deepLinks = listOf(
                 navDeepLink { uriPattern = "laketownturf://bookings?bookingId={bookingId}" },
                 navDeepLink { uriPattern = "laketownturf://booking/{bookingId}" },
                 navDeepLink { uriPattern = "https://lake-town-turf-admin.netlify.app/bookings?bookingId={bookingId}" },
@@ -307,7 +369,7 @@ fun AppNavigation(onPlayerReady: () -> Unit = {}) {
 
         composable(
             Routes.PROFILE,
-            deepLinks = if (!allowLaunchLinks) emptyList() else listOf(
+            deepLinks = listOf(
                 navDeepLink { uriPattern = "laketownturf://profile" },
                 navDeepLink { uriPattern = "https://lake-town-turf-admin.netlify.app/profile" }
             )

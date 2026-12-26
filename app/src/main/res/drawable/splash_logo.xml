@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Keep the widest corners of the mark inside the system's circular safe area. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:inset="26%">
+    <bitmap android:src="@drawable/logo" android:gravity="fill"
+        android:filter="true" android:tint="@android:color/white" />
+</inset>

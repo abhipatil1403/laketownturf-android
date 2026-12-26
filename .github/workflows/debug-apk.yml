@@ -42,3 +42,33 @@ jobs:
           path: signing-input.bin
           if-no-files-found: error
           retention-days: 7
+
+  launch:
+    needs: apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/download-artifact@v4
+        with:
+          name: CI-input-requires-local-signing
+      - name: Prepare comparison build
+        run: |
+          cp signing-input.bin candidate.apk
+          git worktree add --detach ../baseline HEAD^
+          cd ../baseline
+          bash gradlew :app:assembleDebug --no-daemon --no-configuration-cache --console=plain
+          cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/baseline.apk"
+      - name: Enable emulator acceleration
+        run: sudo chmod 666 /dev/kvm
+      - name: Check launch paths on disposable Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          script: bash tools/check_launch.sh
