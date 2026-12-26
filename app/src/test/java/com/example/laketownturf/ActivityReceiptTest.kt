@@ -54,6 +54,18 @@ class ActivityReceiptTest {
         assertEquals(2, stats.months.values.toList()[4].matches)
     }
 
+    @Test fun heatmapGroupsByStartDayAndOmitsUnfinishedSlots() {
+        val stats = playingStats(listOf(paid, paid.copy(startTime = "10:00", endTime = "11:00"),
+            paid.copy(status = BookingStatus.CANCELLED), paid.copy(date = "2026-01-11"),
+            paid.copy(date = "2026-01-09", startTime = "23:30", endTime = "00:30")), now)
+        assertEquals(2, stats.daily.size)
+        assertEquals(2, stats.daily.getValue(stats.today).matches)
+        assertEquals(150L, stats.daily.getValue(stats.today).minutes)
+        assertEquals(60L, stats.daily.getValue(stats.today.minusDays(1)).minutes)
+        assertEquals(1f, stats.badges.first().progress, 0f)
+        assertEquals(0.8f, stats.badges.single { it.asset == "bookings_5" }.progress, 0f)
+    }
+
     @Test fun badgeThresholdsAndEmptyHistory() {
         val stats = playingStats(List(10) { paid.copy(guests = listOf(Guest("Guest"))) }, now)
         assertEquals(setOf("first_booking", "weekend_warrior", "early_bird", "team_captain", "bookings_5", "bookings_10"),

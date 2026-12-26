@@ -102,29 +102,7 @@ fun SignInScreen(viewModel: SignInViewModel, onSignInSuccess: (SignInResult) -> 
                         }
                         return@Column
                     }
-                    if (!reset) {
-                        OutlinedButton(onClick = {
-                            focus.clearFocus()
-                            password = ""
-                            showPassword = false
-                            viewModel.signInWithGoogle(context)
-                        }, enabled = !busy, shape = MaterialTheme.shapes.medium,
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp)) {
-                            if (state.pending == AuthAction.GOOGLE) {
-                                CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp, color = cs.primary)
-                            } else {
-                                Image(painterResource(R.drawable.ic_google_logo), null, Modifier.size(22.dp))
-                            }
-                            Spacer(Modifier.width(12.dp))
-                            Text("Continue with Google", color = cs.onSurface)
-                        }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            HorizontalDivider(Modifier.weight(1f))
-                            Text("or use email", Modifier.padding(horizontal = 14.dp),
-                                style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
-                            HorizontalDivider(Modifier.weight(1f))
-                        }
-                    } else {
+                    if (reset) {
                         Text("Enter your account email to request a password reset link.")
                     }
                     LTTTextField(email, { email = it; viewModel.clearError() }, "Email address",
@@ -162,6 +140,29 @@ fun SignInScreen(viewModel: SignInViewModel, onSignInSuccess: (SignInResult) -> 
                             AccessMode.SIGN_IN -> "Sign in"
                             AccessMode.RESET -> "Send reset link"
                         }, state.pending == AuthAction.EMAIL)
+                    }
+                    if (!reset) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            HorizontalDivider(Modifier.weight(1f))
+                            Text("or", Modifier.padding(horizontal = 14.dp),
+                                style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+                            HorizontalDivider(Modifier.weight(1f))
+                        }
+                        OutlinedButton(onClick = {
+                            focus.clearFocus()
+                            password = ""
+                            showPassword = false
+                            viewModel.signInWithGoogle(context)
+                        }, enabled = !busy, shape = MaterialTheme.shapes.medium,
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp)) {
+                            if (state.pending == AuthAction.GOOGLE) {
+                                CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp, color = cs.primary)
+                            } else {
+                                Image(painterResource(R.drawable.ic_google_logo), null, Modifier.size(22.dp))
+                            }
+                            Spacer(Modifier.width(12.dp))
+                            Text("Continue with Google", color = cs.onSurface)
+                        }
                     }
                     TextButton(
                         onClick = { switch(if (create || reset) AccessMode.SIGN_IN else AccessMode.CREATE) },
