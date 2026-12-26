@@ -74,7 +74,7 @@ class BookingRepository {
             // 2. Fetch Overrides
             val overridesReg = slotsCollection.whereEqualTo("date", dateStr).addSnapshotListener { snapshot, error ->
                 if (error != null) {
-                    // Silently close on PERMISSION_DENIED (e.g. after logout)
+                    trySend(Result.failure(error))
                     close()
                     return@addSnapshotListener
                 }

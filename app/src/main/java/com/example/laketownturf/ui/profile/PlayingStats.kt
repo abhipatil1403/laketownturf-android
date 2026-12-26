@@ -1,0 +1,82 @@
+package com.example.laketownturf.ui.profile
+
+import com.example.laketownturf.data.model.Booking
+import com.example.laketownturf.data.model.BookingStatus
+import com.example.laketownturf.data.model.PaymentStatus
+import com.example.laketownturf.utils.TimeUtils
+import java.time.*
+import java.time.format.TextStyle
+import java.time.temporal.TemporalAdjusters
+import java.util.Locale
+
+data class Achievement(val asset: String, val title: String, val goal: String, val value: Int, val target: Int) {
+    val unlocked get() = value >= target
+}
+
+data class PeriodStats(
+    val matches: Int, val minutes: Long, val guests: Int, val spent: Double,
+    val day: String, val time: String
+) {
+    val duration get() = when {
+        minutes % 60 == 0L -> "${minutes / 60}h"
+        minutes < 60 -> "${minutes}m"
+        else -> "${minutes / 60}h ${minutes % 60}m"
+    }
+}
+
+data class UserStats(
+    val lifetime: PeriodStats, val months: Map<YearMonth, PeriodStats>,
+    val currentStreak: Int, val badges: List<Achievement>
+) {
+    val totalMatches get() = lifetime.matches
+    val unlockedBadges get() = badges.filter { it.unlocked }
+}
+
+private data class Session(val booking: Booking, val date: LocalDate, val start: LocalTime, val minutes: Long)
+private fun List<Session>.summary(): PeriodStats {
+    val day = groupingBy { it.date.dayOfWeek }.eachCount().maxByOrNull { it.value }?.key
+    val time = groupingBy { it.start }.eachCount().maxByOrNull { it.value }?.key
+    return PeriodStats(size, sumOf { it.minutes }, sumOf { it.booking.guests.size },
+        sumOf { if (it.booking.paymentStatus == PaymentStatus.PAID) it.booking.amount else 0.0 },
+        day?.getDisplayName(TextStyle.FULL, Locale.ENGLISH) ?: "—",
+        time?.let { TimeUtils.formatTime12hr(it.toString()) } ?: "—")
+}
+
+fun playingStats(bookings: List<Booking>, now: LocalDateTime = LocalDateTime.now(ZoneId.of("Asia/Kolkata"))): UserStats {
+    val sessions = bookings.mapNotNull { b ->
+        if (b.status != BookingStatus.CONFIRMED && b.status != BookingStatus.COMPLETED) return@mapNotNull null
+        val date = runCatching { LocalDate.parse(b.date) }.getOrNull() ?: return@mapNotNull null
+        val start = runCatching { LocalTime.parse(b.startTime) }.getOrNull() ?: return@mapNotNull null
+        val end = runCatching { LocalTime.parse(b.endTime) }.getOrNull() ?: return@mapNotNull null
+        if (end == start) return@mapNotNull null
+        val finish = date.atTime(end).let { if (end < start) it.plusDays(1) else it }
+        if (finish > now) return@mapNotNull null
+        Session(b, date, start, Duration.between(date.atTime(start), finish).toMinutes())
+    }.sortedByDescending { it.date }
+    val all = sessions.summary()
+    val month = YearMonth.from(now)
+    val history = sessions.groupBy { YearMonth.from(it.date) }
+    val months = (5L downTo 0L).associate { offset ->
+        val key = month.minusMonths(offset)
+        key to history[key].orEmpty().summary()
+    }
+    val monday = TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)
+    val weeks = sessions.map { it.date.with(monday) }.toSet()
+    var cursor = now.toLocalDate().with(monday)
+    if (cursor !in weeks) cursor = cursor.minusWeeks(1)
+    var streak = 0
+    while (cursor in weeks) {
+        streak++
+        cursor = cursor.minusWeeks(1)
+    }
+    val approved = bookings.count { it.status == BookingStatus.CONFIRMED || it.status == BookingStatus.COMPLETED }
+    return UserStats(all, months, streak, listOf(
+        Achievement("first_booking", "First Booking", "Confirm a booking", approved, 1),
+        Achievement("weekend_warrior", "Weekend Warrior", "Play 10 weekend matches", sessions.count { it.date.dayOfWeek.value >= 6 }, 10),
+        Achievement("early_bird", "Early Bird", "Play 10 before noon", sessions.count { it.start.hour < 12 }, 10),
+        Achievement("night_owl", "Night Owl", "Play 10 from 6 pm", sessions.count { it.start.hour >= 18 }, 10),
+        Achievement("team_captain", "Team Captain", "Bring 10 guests", all.guests, 10),
+        Achievement("regular_player", "Regular Player", "Play 50 matches", all.matches, 50),
+        Achievement("club_100", "100 Match Club", "Play 100 matches", all.matches, 100)
+    ))
+}

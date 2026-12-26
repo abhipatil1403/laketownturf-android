@@ -224,7 +224,12 @@ class HomeViewModel(
     }
 
     private fun calculateRecommendation(slots: List<Slot>) {
-        val validBookings = validBookingsCache
+        val validBookings = validBookingsCache.filter { booking ->
+            runCatching {
+                LocalDate.parse(booking.date)
+                java.time.LocalTime.parse(booking.startTime)
+            }.isSuccess
+        }
         if (validBookings.isEmpty()) {
             _uiState.update { it.copy(recommendedSlot = null, recommendationReason = null) }
             return
@@ -237,7 +242,7 @@ class HomeViewModel(
             return
         }
         
-        val availableSlots = slots.filter { !it.isBooked && !it.isPast() }
+        val availableSlots = slots.filter { !it.isBooked && !it.isPast() }.sortedBy { it.startTime }
         if (availableSlots.isEmpty()) {
             _uiState.update { it.copy(recommendedSlot = null, recommendationReason = null) }
             return
@@ -268,7 +273,7 @@ class HomeViewModel(
         if (favTime != null) {
             val matchingSlot = availableSlots.find { it.startTime == favTime }
             if (matchingSlot != null) {
-                val reason = if (isFavDay) "Your favourite time on your favourite day! 🔥" else "You frequently play at ${com.example.laketownturf.utils.TimeUtils.formatTime12hr(favTime)}. This slot is available!"
+                val reason = if (isFavDay) "Your usual start time on your most booked day." else "Matches your most booked start time."
                 _uiState.update { it.copy(recommendedSlot = matchingSlot, recommendationReason = reason) }
                 return
             }
@@ -287,14 +292,14 @@ class HomeViewModel(
         
         if (periodSlots.isNotEmpty()) {
             val matchingSlot = periodSlots.first()
-            val reason = if (isFavDay) "It's your favourite day to play! Here's an open slot in the $favPeriod." else "You usually play in the $favPeriod. This slot is open!"
+            val reason = "The first opening in your usual ${favPeriod.lowercase()} window."
             _uiState.update { it.copy(recommendedSlot = matchingSlot, recommendationReason = reason) }
             return
         }
         
         // Priority 3: Fallback (Earliest available)
         val recommended = availableSlots.first()
-        _uiState.update { it.copy(recommendedSlot = recommended, recommendationReason = "Earliest available slot today.") }
+        _uiState.update { it.copy(recommendedSlot = recommended, recommendationReason = "First opening on your selected date.") }
     }
 
     fun bookSlot(slot: Slot, players: List<Player>, guests: List<Guest>, totalAmount: Double) {

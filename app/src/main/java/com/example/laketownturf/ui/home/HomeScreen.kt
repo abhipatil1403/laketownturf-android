@@ -33,6 +33,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import com.example.laketownturf.theme.PrimaryGreen
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -211,8 +214,6 @@ fun HomeScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item {
-                com.example.laketownturf.ui.components.TurfHeader("Book a slot")
-                Spacer(Modifier.height(18.dp))
                 Text(uiState.selectedDate.format(DateTimeFormatter.ofPattern("EEEE, d MMMM")),
                     style = MaterialTheme.typography.titleMedium, color = cs.onBackground)
                 Spacer(Modifier.height(10.dp))
@@ -271,17 +272,9 @@ fun HomeScreen(
                     val pick = uiState.recommendedSlot?.takeIf { uiState.recommendationReason != null }
                     val ordered = uiState.slots.sortedByDescending { it.slotId == pick?.slotId }
                     items(ordered, key = { it.slotId }) { slot ->
-                        if (slot.slotId == pick?.slotId) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Default.Star, null, Modifier.size(18.dp), tint = cs.secondary)
-                                Text("Recommended for you", Modifier.padding(start = 6.dp),
-                                    style = MaterialTheme.typography.titleSmall, color = cs.secondary)
-                            }
-                            Text(uiState.recommendationReason.orEmpty(), Modifier.padding(vertical = 6.dp),
-                                style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
-                        }
                         SlotCard(
                             slot = slot,
+                            recommendation = uiState.recommendationReason.takeIf { slot.slotId == pick?.slotId },
                             currentUserId = uiState.currentUserId,
                             isTogglingWaitlist = uiState.togglingWaitlistForSlotId == slot.slotId,
                             onClick = { if (!slot.isBooked) selectedSlotToBook = slot },
@@ -696,6 +689,7 @@ fun SlotCard(
     slot: Slot,
     currentUserId: String?,
     isTogglingWaitlist: Boolean = false,
+    recommendation: String? = null,
     onClick: () -> Unit,
     onToggleWaitlist: () -> Unit = {}
 ) {
@@ -718,25 +712,43 @@ fun SlotCard(
         slot.isBooked -> "Booked"
         else -> "Available"
     }
+    val featured = recommendation != null && !isUnavailable
+    val accent = if (featured) PrimaryGreen else cs.primary
+    val ink = if (featured) Color.White else cs.onSurface
+    val panel = if (featured) Modifier.background(
+        Brush.linearGradient(listOf(Color(0xFF103D31), Color(0xFF07543E)))
+    ) else Modifier
     Surface(
         modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large)
             .clickable(enabled = !isUnavailable, onClick = onClick),
         shape = MaterialTheme.shapes.large,
         color = cs.surface,
-        border = androidx.compose.foundation.BorderStroke(1.dp, cs.outline)
+        border = if (featured) null else androidx.compose.foundation.BorderStroke(1.dp, cs.outline)
     ) {
-        Column(Modifier.padding(16.dp)) {
+        Column(Modifier.fillMaxWidth().then(panel).padding(if (featured) 20.dp else 16.dp)) {
+            if (featured) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.Star, null, Modifier.size(17.dp), tint = AmberCTA)
+                    Spacer(Modifier.width(7.dp))
+                    Text("Recommended for you", style = MaterialTheme.typography.labelLarge, color = accent)
+                }
+                Spacer(Modifier.height(12.dp))
+            }
             Text(
                 "${TimeUtils.formatTime12hr(slot.startTime)} – ${TimeUtils.formatTime12hr(slot.endTime)}",
                 style = MaterialTheme.typography.titleLarge,
-                color = if (isUnavailable && !mine) cs.onSurfaceVariant else cs.onSurface
+                color = if (isUnavailable && !mine) cs.onSurfaceVariant else ink
             )
+            if (featured) {
+                Text(recommendation.orEmpty(), Modifier.padding(top = 4.dp, bottom = 10.dp),
+                    color = Color(0xFFCEEBE1), style = MaterialTheme.typography.bodyMedium)
+            }
             Spacer(Modifier.height(6.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("₹${slot.price.toInt()}", style = MaterialTheme.typography.titleMedium)
+                    Text("₹${slot.price.toInt()}", style = MaterialTheme.typography.titleMedium, color = ink)
                     Text(status, style = MaterialTheme.typography.labelMedium,
-                        color = if (mine || !isUnavailable) cs.primary else cs.onSurfaceVariant)
+                        color = if (mine || !isUnavailable) accent else cs.onSurfaceVariant)
                 }
                 if (!isUnavailable) {
                     val context = LocalContext.current
@@ -752,9 +764,11 @@ fun SlotCard(
                             context.startActivity(android.content.Intent.createChooser(shareIntent, "Invite Friends"))
                         },
                     ) {
-                        Icon(Icons.Default.Send, "Share slot", Modifier.size(20.dp), tint = cs.onSurfaceVariant)
+                        Icon(Icons.Default.Send, "Share slot", Modifier.size(20.dp), tint = if (featured) ink else cs.onSurfaceVariant)
                     }
-                    Button(onClick = onClick, shape = MaterialTheme.shapes.medium) { Text("Book") }
+                    Button(onClick = onClick, shape = MaterialTheme.shapes.medium,
+                        colors = if (featured) ButtonDefaults.buttonColors(containerColor = PrimaryGreen,
+                            contentColor = TextOnPrimary) else ButtonDefaults.buttonColors()) { Text("Book") }
                 } else if (!mine && !isPast) {
                     OutlinedButton(onClick = onToggleWaitlist,
                         enabled = currentUserId != null && !isTogglingWaitlist,
