@@ -1,0 +1,44 @@
+name: Lake Town Turf debug APK
+on:
+  push:
+    branches: ['build/turf-debug-0ec30f4']
+permissions:
+  contents: read
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Check Android platform
+        run: |
+          if [ ! -f "$ANDROID_HOME/platforms/android-36/android.jar" ]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36"
+          fi
+      - name: Assemble debug APK
+        run: bash gradlew :app:assembleDebug :app:testDebugUnitTest --no-daemon --no-configuration-cache --console=plain
+      - name: Verify APK
+        run: |
+          apk=app/build/outputs/apk/debug/app-debug.apk
+          "$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)/apksigner" verify --print-certs "$apk"
+          sha256sum "$apk"
+          unzip -p "$apk" assets/receipt.webp | sha256sum -c <(echo "e231080e1e6eebdcbd01131288941a13b0684e22b1250cfe7209c1c5589cf2fc  -")
+          unzip -p "$apk" assets/turf_hero.webp | sha256sum -c <(echo "8c2daa581b90264055f620f6f91be401ec847933d476d715a648fdbfe5fcd6c5  -")
+          for badge in first_booking weekend_warrior early_bird night_owl team_captain regular_player club_100; do
+            unzip -p "$apk" "assets/badges/$badge.webp" | cmp - "app/src/main/assets/badges/$badge.webp"
+          done
+          # Ephemeral runner keys cannot authenticate against our Android OAuth client.
+          # Only distribute APKs after local signing and verification with tools/package_debug.py.
+          cp "$apk" signing-input.bin
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CI-input-requires-local-signing
+          path: signing-input.bin
+          if-no-files-found: error
+          retention-days: 7
