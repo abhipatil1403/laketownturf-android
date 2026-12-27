@@ -6,7 +6,30 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import java.time.LocalDate
 
+data class SlotWindow(val start: String = "", val end: String = "")
+
+data class WeeklySchedule(
+    val weekdayPrice: Double = 200.0,
+    val weekendPrice: Double = 300.0,
+    val days: Map<String, List<SlotWindow>> = emptyMap()
+) {
+    fun slots(date: LocalDate): List<com.example.laketownturf.data.model.Slot> {
+        val weekend = date.dayOfWeek.value >= 6
+        val day = (date.dayOfWeek.value % 7).toString()
+        val windows = days[day] ?: if (days.isEmpty()) {
+            (if (weekend) listOf(7,8,9,10,16,17,18,19) else listOf(19)).map {
+                SlotWindow(java.time.LocalTime.of(it,0).toString(), java.time.LocalTime.of(it+1,0).toString())
+            }
+        } else emptyList()
+        return windows.sortedBy { it.start }.map {
+            com.example.laketownturf.data.model.Slot(slotId = "$date-${it.start}", date = date.toString(),
+                startTime = it.start, endTime = it.end, price = if (weekend) weekendPrice else weekdayPrice)
+        }
+    }
+}
+
 data class AppSettings(
+    val schedule: WeeklySchedule = WeeklySchedule(),
     val closedDays: List<Long> = listOf(1L),
     val pricing: com.example.laketownturf.data.model.Pricing = com.example.laketownturf.data.model.Pricing(),
     val maintenanceMode: Boolean = false,

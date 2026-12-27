@@ -181,7 +181,7 @@ class HomeViewModel(
         viewModelScope.launch {
             settingsRepository.observeSettings().collect { settings ->
                 val selected = _uiState.value.selectedDate
-                val changed = currentSettings?.isClosed(selected) != settings.isClosed(selected)
+                val changed = currentSettings?.schedule != settings.schedule || currentSettings?.isClosed(selected) != settings.isClosed(selected)
                 currentSettings = settings
                 _uiState.update { currentState ->
                     val isMaintenance = settings.isMaintenanceActiveForDate(currentState.selectedDate)
@@ -247,7 +247,7 @@ class HomeViewModel(
             return
         }
         fetchJob = viewModelScope.launch {
-            bookingRepository.getSlotsForDateFlow(dateStr).collect { result ->
+            bookingRepository.getSlotsForDateFlow(dateStr, currentSettings?.schedule ?: return@launch).collect { result ->
                 if (_uiState.value.selectedDate != date) return@collect
                 result.fold(
                     onSuccess = { slots ->
@@ -313,7 +313,7 @@ class HomeViewModel(
 
         val state = _uiState.value
         if (slot.isPast() || state.isMaintenanceActive ||
-            state.slots.none { it.slotId == slot.slotId && !it.isBooked && it.price == slot.price }) {
+            state.slots.none { it.slotId == slot.slotId && !it.isBooked && it.price == slot.price && it.endTime == slot.endTime }) {
             _uiState.update { it.copy(error = "This slot has changed. Please select an available time.") }
             return
         }
@@ -339,7 +339,7 @@ class HomeViewModel(
                 if (slot.isPast() || _uiState.value.isMaintenanceActive) {
                     throw IllegalStateException("This time is no longer available.")
                 }
-                val order = ApiClient.createCashfreeOrder(slot.slotId, totalAmount, players, guests)
+                val order = ApiClient.createCashfreeOrder(slot.slotId, slot.endTime, totalAmount, players, guests)
                 
                 if (!slot.isPast() && !_uiState.value.isMaintenanceActive) {
                     _uiState.update { it.copy(

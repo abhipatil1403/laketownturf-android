@@ -91,7 +91,7 @@ fun HomeScreen(
         val selected = selectedSlotToBook ?: return@LaunchedEffect
         val live = uiState.slots.find { it.slotId == selected.slotId }
         if (!uiState.isBooking && (uiState.isMaintenanceActive || selected.isPast(uiState.minute) ||
-                live == null || live.isBooked || live.price != selected.price)) {
+                live == null || live.isBooked || live.price != selected.price || live.endTime != selected.endTime)) {
             selectedSlotToBook = null
         }
     }

@@ -21,33 +21,9 @@ class BookingRepository {
     /**
      * Observes all slots for a specific date (YYYY-MM-DD) in real-time.
      */
-    fun getSlotsForDateFlow(dateStr: String): Flow<Result<List<Slot>>> = callbackFlow {
+    fun getSlotsForDateFlow(dateStr: String, schedule: WeeklySchedule): Flow<Result<List<Slot>>> = callbackFlow {
         try {
-            val dateObj = LocalDate.parse(dateStr)
-            val dayOfWeek = dateObj.dayOfWeek.value // 1 = Monday, 7 = Sunday
-
-            // 1. Generate Virtual Slots
-            val virtualSlots = mutableListOf<Slot>()
-            
-            if (dayOfWeek in 1..5) {
-                // Weekly closures are applied from live settings in HomeViewModel.
-                virtualSlots.add(Slot(slotId = "$dateStr-19:00", date = dateStr, startTime = "19:00", endTime = "20:00", price = 200.0))
-            } else {
-                // Saturday & Sunday: Morning 7-11 AM, Evening 4-8 PM, 300 rs
-                val morningHours = listOf(7, 8, 9, 10)
-                morningHours.forEach { h ->
-                    val sTime = h.toString().padStart(2, '0') + ":00"
-                    val eTime = (h + 1).toString().padStart(2, '0') + ":00"
-                    virtualSlots.add(Slot(slotId = "$dateStr-$sTime", date = dateStr, startTime = sTime, endTime = eTime, price = 300.0))
-                }
-                
-                val eveningHours = listOf(16, 17, 18, 19)
-                eveningHours.forEach { h ->
-                    val sTime = h.toString().padStart(2, '0') + ":00"
-                    val eTime = (h + 1).toString().padStart(2, '0') + ":00"
-                    virtualSlots.add(Slot(slotId = "$dateStr-$sTime", date = dateStr, startTime = sTime, endTime = eTime, price = 300.0))
-                }
-            }
+            val virtualSlots = schedule.slots(LocalDate.parse(dateStr))
 
             var currentOverrides = mapOf<String, Slot>()
             var currentBookings = mapOf<String, Booking>()
@@ -61,8 +37,10 @@ class BookingRepository {
             fun emitFinalSlots() {
                 if (!pricesReady || !bookingsReady || !waitlistsReady) return
                 val finalSlots = virtualSlots.map { vSlot ->
-                    val override = currentOverrides[vSlot.slotId]
-                    val booking = currentBookings[vSlot.slotId]
+                    val override = currentOverrides[vSlot.slotId]?.takeIf { it.endTime == vSlot.endTime }
+                    val booking = currentBookings[vSlot.slotId] ?: currentBookings.values.firstOrNull {
+                        it.startTime < vSlot.endTime && it.endTime > vSlot.startTime
+                    }
                     val waitlistUsers = currentWaitlists[vSlot.slotId] ?: emptyList()
                     
                     vSlot.copy(
