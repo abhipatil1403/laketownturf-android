@@ -1,9 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <queries>
+        <intent><action android:name="android.intent.action.VIEW" /><data android:scheme="upi" /></intent>
+        <intent><action android:name="android.intent.action.VIEW" /><data android:scheme="tez" /></intent>
+        <intent><action android:name="android.intent.action.VIEW" /><data android:scheme="gpay" /></intent>
+        <intent><action android:name="android.intent.action.VIEW" /><data android:scheme="phonepe" /></intent>
+        <intent><action android:name="android.intent.action.VIEW" /><data android:scheme="paytmmp" /></intent>
+        <intent><action android:name="android.intent.action.VIEW" /><data android:scheme="credpay" /></intent>
+    </queries>
 
     <application
         android:name=".LakeTownTurfApp"
@@ -54,21 +62,6 @@
                 <action android:name="com.google.firebase.MESSAGING_EVENT" />
             </intent-filter>
         </service>
-
-        <!-- Razorpay Activity Explicit Declaration to fix Safe Area / Navigation Bar overlap -->
-        <activity
-            android:name="com.razorpay.CheckoutActivity"
-            android:configChanges="keyboard|keyboardHidden|orientation|screenSize"
-            android:exported="false"
-            android:theme="@style/RazorpayTheme"
-            tools:replace="android:theme,android:exported">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <data
-                    android:host="rzp.io"
-                    android:scheme="io.rzp" />
-            </intent-filter>
-        </activity>
 
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_icon"

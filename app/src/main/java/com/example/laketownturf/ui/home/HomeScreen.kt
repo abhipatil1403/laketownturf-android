@@ -131,7 +131,7 @@ fun HomeScreen(
                 }
             },
             title = { Text("Booking Successful!") },
-            text = { Text("Your payment was processed and your slot has been successfully booked. View it in My bookings.") },
+            text = { Text("Your Cashfree payment was verified. Your booking is waiting for office verification. View it in My bookings.") },
             confirmButton = {
                 TextButton(onClick = { 
                     selectedSlotToBook = null
@@ -195,10 +195,8 @@ fun HomeScreen(
             if (activity != null) {
                 PaymentManager.startPayment(
                     activity = activity,
-                orderId = order.orderId,
-                amountInPaise = order.amountInPaise,
-                    userEmail = order.userEmail,
-                    userPhone = order.userPhone
+                    orderId = order.orderId,
+                    paymentSessionId = order.paymentSessionId,
                 )
             }
             viewModel.clearPendingPaymentOrder()

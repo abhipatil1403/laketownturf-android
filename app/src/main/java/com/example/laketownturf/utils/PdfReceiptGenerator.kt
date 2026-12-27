@@ -13,6 +13,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 import java.io.File
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.EncodeHintType
+import com.google.zxing.qrcode.QRCodeWriter
+import com.example.laketownturf.data.api.ApiClient
 
 enum class ReceiptFormat(val label: String, val mime: String, val suffix: String) {
     PNG("Image (PNG)", "image/png", ".png"),
@@ -45,8 +49,10 @@ object PdfReceiptGenerator {
         require(!snap.metadata.hasPendingWrites() && snap.getString("paymentStatus") == PaymentStatus.PAID)
         require(snap.getLong("timestamp") != null && auth.currentUser?.uid == uid)
         val current = requireNotNull(snap.toObject(Booking::class.java))
-        require(current.bookingId == snap.id && current.razorpayPaymentId == booking.razorpayPaymentId)
-        val data = receiptData(current, user)
+        require(current.bookingId == snap.id &&
+            (current.cashfreePaymentId ?: current.razorpayPaymentId) == (booking.cashfreePaymentId ?: booking.razorpayPaymentId))
+        val receiptToken = requireNotNull(ApiClient.getReceiptToken(current.bookingId)) { "Verified receipt code is unavailable" }
+        val data = receiptData(current.copy(receiptVerificationToken = receiptToken), user)
         Bitmap.createBitmap(1456, 1080, Bitmap.Config.ARGB_8888).also {
             draw(context, Canvas(it), data)
         }
@@ -109,5 +115,14 @@ object PdfReceiptGenerator {
         field(data.words, 421, 750, 1384, 36)
         pen.typeface = Typeface.DEFAULT_BOLD
         field(data.amount, 209, 953, 580, 62)
+        val verifyUrl = "https://lake-town-turf-admin.netlify.app/.netlify/functions/verify-receipt?token=${Uri.encode(data.verificationToken)}"
+        val matrix = QRCodeWriter().encode(verifyUrl, BarcodeFormat.QR_CODE, 480, 480,
+            mapOf(EncodeHintType.MARGIN to 1, EncodeHintType.ERROR_CORRECTION to com.google.zxing.qrcode.decoder.ErrorCorrectionLevel.M))
+        val qr = Bitmap.createBitmap(matrix.width, matrix.height, Bitmap.Config.ARGB_8888)
+        for (y in 0 until matrix.height) for (x in 0 until matrix.width) {
+            qr.setPixel(x, y, if (matrix[x, y]) Color.BLACK else Color.WHITE)
+        }
+        canvas.drawBitmap(qr, null, Rect(1194, 805, 1384, 997), Paint(Paint.FILTER_BITMAP_FLAG))
+        qr.recycle()
     }
 }

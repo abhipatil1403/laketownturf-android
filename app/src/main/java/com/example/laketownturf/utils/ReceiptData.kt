@@ -9,7 +9,8 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 data class ReceiptData(val number: String, val issued: String, val name: String, val flat: String,
-    val purpose: String, val bookingDate: String, val timing: String, val words: String, val amount: String)
+    val purpose: String, val bookingDate: String, val timing: String, val words: String, val amount: String,
+    val verificationToken: String)
 
 private val units = "Zero One Two Three Four Five Six Seven Eight Nine Ten Eleven Twelve Thirteen Fourteen Fifteen Sixteen Seventeen Eighteen Nineteen".split(' ')
 private val tens = "Zero Ten Twenty Thirty Forty Fifty Sixty Seventy Eighty Ninety".split(' ')
@@ -28,7 +29,7 @@ private fun words(n: Long): String {
 
 fun Booking.canIssueReceipt() = status in setOf(BookingStatus.CONFIRMED, BookingStatus.COMPLETED) &&
     paymentStatus == PaymentStatus.PAID && amount.isFinite() && amount > 0 &&
-    !razorpayPaymentId.isNullOrBlank() && timestamp > 0 && bookingId.isNotBlank()
+    (!cashfreePaymentId.isNullOrBlank() || !razorpayPaymentId.isNullOrBlank()) && timestamp > 0 && bookingId.isNotBlank()
 
 fun receiptData(booking: Booking, user: User): ReceiptData {
     require(booking.canIssueReceipt() && booking.uid.isNotBlank() && booking.uid == user.uid && user.name.isNotBlank())
@@ -48,6 +49,6 @@ fun receiptData(booking: Booking, user: User): ReceiptData {
         minimumFractionDigits = 2
         maximumFractionDigits = 2
     }.format(total)
-    return ReceiptData(booking.razorpayPaymentId!!, issued, user.name.trim(), user.flatNo.ifBlank { "N/A" },
-        "Turf booking", date, times, amountWords, amount)
+    return ReceiptData(booking.cashfreePaymentId ?: booking.razorpayPaymentId!!, issued, user.name.trim(), user.flatNo.ifBlank { "N/A" },
+        "Turf booking", date, times, amountWords, amount, requireNotNull(booking.receiptVerificationToken))
 }

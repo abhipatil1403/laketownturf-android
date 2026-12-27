@@ -1,47 +1,49 @@
 package com.example.laketownturf.utils
 
 import android.app.Activity
-import com.razorpay.Checkout
-import com.razorpay.PaymentData
+import com.cashfree.pg.api.CFPaymentGatewayService
+import com.cashfree.pg.core.api.CFSession
+import com.cashfree.pg.core.api.CFSession.Environment
+import com.cashfree.pg.core.api.webcheckout.CFWebCheckoutPayment
+import com.cashfree.pg.core.api.webcheckout.CFWebCheckoutTheme
+import com.cashfree.pg.core.api.exception.CFException
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
-import org.json.JSONObject
 
 sealed class PaymentResult {
-    data class Success(val paymentData: PaymentData) : PaymentResult()
-    data class Error(val code: Int, val description: String?) : PaymentResult()
+    data class Success(val orderId: String) : PaymentResult()
+    data class Error(val orderId: String?, val description: String?) : PaymentResult()
 }
 
 object PaymentManager {
     private val _paymentResult = MutableSharedFlow<PaymentResult>(extraBufferCapacity = 1)
     val paymentResult = _paymentResult.asSharedFlow()
 
-    fun startPayment(activity: Activity, orderId: String, amountInPaise: Int, userEmail: String, userPhone: String) {
-        val checkout = Checkout()
-        checkout.setKeyID("rzp_test_T8LwIc2bfYCGnG") // MUST match the backend RAZORPAY_KEY_ID
-        
+    fun startPayment(activity: Activity, orderId: String, paymentSessionId: String) {
         try {
-            val options = JSONObject()
-            options.put("name", "Lake Town Turf")
-            options.put("description", "Turf Slot Booking")
-            options.put("image", "https://s3.amazonaws.com/rzp-mobile/images/rzp.jpg")
-            options.put("order_id", orderId)
-            options.put("currency", "INR")
-            options.put("amount", amountInPaise.toString())
-            options.put("prefill.email", userEmail)
-            options.put("prefill.contact", userPhone)
-            
-            checkout.open(activity, options)
+            val session = CFSession.CFSessionBuilder()
+                .setEnvironment(Environment.SANDBOX)
+                .setOrderId(orderId)
+                .setPaymentSessionID(paymentSessionId)
+                .build()
+            val payment = CFWebCheckoutPayment.CFWebCheckoutPaymentBuilder()
+                .setSession(session)
+                .setCFWebCheckoutUITheme(CFWebCheckoutTheme.CFWebCheckoutThemeBuilder()
+                    .setNavigationBarBackgroundColor("#0AB95D")
+                    .setNavigationBarTextColor("#FFFFFF")
+                    .build())
+                .build()
+            CFPaymentGatewayService.getInstance().doPayment(activity, payment)
         } catch (e: Exception) {
-            _paymentResult.tryEmit(PaymentResult.Error(-1, e.message))
+            _paymentResult.tryEmit(PaymentResult.Error(orderId, e.message))
         }
     }
 
-    fun handleSuccess(paymentData: PaymentData) {
-        _paymentResult.tryEmit(PaymentResult.Success(paymentData))
+    fun handleSuccess(orderId: String) {
+        _paymentResult.tryEmit(PaymentResult.Success(orderId))
     }
 
-    fun handleError(code: Int, description: String?) {
-        _paymentResult.tryEmit(PaymentResult.Error(code, description))
+    fun handleError(orderId: String?, description: String?) {
+        _paymentResult.tryEmit(PaymentResult.Error(orderId, description))
     }
 }

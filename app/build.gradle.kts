@@ -42,6 +42,10 @@ android {
     }
 }
 
+configurations.configureEach {
+    resolutionStrategy.force("androidx.browser:browser:1.8.0")
+}
+
 kotlin {
     jvmToolchain(17)
 }
@@ -67,7 +71,8 @@ dependencies {
   implementation(libs.androidx.compose.material3)
   implementation(libs.androidx.compose.material.icons.extended)
   implementation(libs.coil.compose)
-  implementation(libs.razorpay.checkout)
+  implementation("com.cashfree.pg:api:2.8.1")
+  implementation("com.google.zxing:core:3.5.3")
   implementation(libs.lottie.compose)
 
   // Tooling

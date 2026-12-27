@@ -22,7 +22,10 @@ data class Booking(
     // Payment Details
     val razorpayOrderId: String? = null,
     val razorpayPaymentId: String? = null,
-    val razorpaySignature: String? = null
+    val razorpaySignature: String? = null,
+    val cashfreeOrderId: String? = null,
+    val cashfreePaymentId: String? = null,
+    val receiptVerificationToken: String? = null
 )
 
 data class Player(

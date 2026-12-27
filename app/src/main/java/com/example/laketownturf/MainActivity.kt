@@ -40,12 +40,12 @@ import com.example.laketownturf.utils.ThemePreference
 import com.google.firebase.messaging.FirebaseMessaging
 import kotlinx.coroutines.launch
 
-import com.razorpay.PaymentData
-import com.razorpay.PaymentResultWithDataListener
+import com.cashfree.pg.core.api.callback.CFCheckoutResponseCallback
+import com.cashfree.pg.core.api.utils.CFErrorResponse
 import com.example.laketownturf.utils.PaymentManager
 
 
-class MainActivity : ComponentActivity(), PaymentResultWithDataListener {
+class MainActivity : ComponentActivity(), CFCheckoutResponseCallback {
     private var awaitingRoute = true
     private var pendingLink by mutableStateOf<Uri?>(null)
 
@@ -64,6 +64,11 @@ class MainActivity : ComponentActivity(), PaymentResultWithDataListener {
     override fun onCreate(savedInstanceState: Bundle?) {
         val splash = installSplashScreen()
         super.onCreate(savedInstanceState)
+        try {
+            com.cashfree.pg.api.CFPaymentGatewayService.getInstance().setCheckoutCallback(this)
+        } catch (e: com.cashfree.pg.core.api.exception.CFException) {
+            android.util.Log.e("LakeTownTurf", "Cashfree checkout callback setup failed", e)
+        }
         splash.setKeepOnScreenCondition { awaitingRoute }
         pendingLink = if (savedInstanceState == null) launchLink(intent)
             else savedInstanceState.getString("pendingLink")?.let(Uri::parse)
@@ -193,11 +198,11 @@ class MainActivity : ComponentActivity(), PaymentResultWithDataListener {
         }
     }
 
-    override fun onPaymentSuccess(razorpayPaymentId: String?, paymentData: PaymentData?) {
-        paymentData?.let { PaymentManager.handleSuccess(it) }
+    override fun onPaymentVerify(orderID: String) {
+        PaymentManager.handleSuccess(orderID)
     }
 
-    override fun onPaymentError(code: Int, response: String?, paymentData: PaymentData?) {
-        PaymentManager.handleError(code, response)
+    override fun onPaymentFailure(cfErrorResponse: CFErrorResponse, orderID: String) {
+        PaymentManager.handleError(orderID, cfErrorResponse.message)
     }
 }

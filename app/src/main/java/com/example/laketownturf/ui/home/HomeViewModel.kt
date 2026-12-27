@@ -26,9 +26,7 @@ import java.time.format.DateTimeFormatter
 
 data class PaymentOrderInfo(
     val orderId: String,
-    val amountInPaise: Int,
-    val userEmail: String,
-    val userPhone: String
+    val paymentSessionId: String
 )
 
 data class PendingBooking(
@@ -156,15 +154,10 @@ class HomeViewModel(
             PaymentManager.paymentResult.collect { result ->
                 when (result) {
                     is PaymentResult.Success -> {
-                        val paymentData = result.paymentData
-                        val orderId = paymentData.orderId
-                        val paymentId = paymentData.paymentId
-                        val signature = paymentData.signature
-                        verifyAndBook(orderId, paymentId, signature)
+                        verifyAndBook(result.orderId)
                     }
                     is PaymentResult.Error -> {
-                        val friendlyMessage = ErrorMessageHelper.parseRazorpayError(result.description)
-                        _uiState.update { it.copy(isBooking = false, paymentError = "Payment Failed: $friendlyMessage") }
+                        _uiState.update { it.copy(isBooking = false, paymentError = "Payment not completed. ${result.description.orEmpty()}") }
                         
                         // Release lock on failure
                         val booking = pendingBooking
@@ -303,8 +296,6 @@ class HomeViewModel(
 
     fun bookSlot(slot: Slot, players: List<Player>, guests: List<Guest>, totalAmount: Double) {
         val uid = authRepository.currentUser?.uid
-        val email = authRepository.currentUser?.email ?: ""
-        val phone = authRepository.currentUser?.phoneNumber ?: ""
         
         if (uid == null) {
             _uiState.update { it.copy(error = "User not logged in.") }
@@ -329,7 +320,7 @@ class HomeViewModel(
 
         viewModelScope.launch {
             try {
-                // Reserve slot in Firestore before creating Razorpay order
+                // Reserve the slot before the server creates a Cashfree order.
                 val reserveResult = bookingRepository.reserveSlotForPayment(slot.slotId, uid)
                 if (reserveResult.isFailure) {
                     _uiState.update { it.copy(isBooking = false, error = reserveResult.exceptionOrNull()?.message ?: "Failed to lock slot") }
@@ -339,21 +330,17 @@ class HomeViewModel(
                 if (slot.isPast() || _uiState.value.isMaintenanceActive) {
                     throw IllegalStateException("This time is no longer available.")
                 }
-                val amountInPaise = (totalAmount * 100).toInt()
-                val amountForApi = totalAmount.toInt()
-                val orderId = ApiClient.createRazorpayOrder(amountForApi)
+                val order = ApiClient.createCashfreeOrder(slot.slotId, totalAmount, players, guests)
                 
-                if (orderId != null && !slot.isPast() && !_uiState.value.isMaintenanceActive) {
+                if (order != null && !slot.isPast() && !_uiState.value.isMaintenanceActive) {
                     _uiState.update { it.copy(
                         pendingPaymentOrder = PaymentOrderInfo(
-                            orderId = orderId,
-                            amountInPaise = amountInPaise,
-                            userEmail = email,
-                            userPhone = phone
+                            orderId = order.orderId,
+                            paymentSessionId = order.paymentSessionId
                         )
                     ) }
                 } else {
-                    _uiState.update { it.copy(isBooking = false, paymentError = "Failed to initialize payment on the server. Make sure your Netlify environment variables are fully deployed.") }
+                    _uiState.update { it.copy(isBooking = false, paymentError = "Could not start Cashfree checkout. Check the Cashfree test keys and your profile phone number.") }
                     pendingBooking = null
                     bookingRepository.releaseSlotLock(slot.slotId, uid)
                 }
@@ -404,7 +391,7 @@ class HomeViewModel(
         _uiState.update { it.copy(deepLinkedSlot = null) }
     }
 
-    private fun verifyAndBook(orderId: String, paymentId: String, signature: String) {
+    private fun verifyAndBook(orderId: String) {
         val booking = pendingBooking
         if (booking == null) {
             _uiState.update { it.copy(isBooking = false, error = "Booking context lost") }
@@ -414,38 +401,26 @@ class HomeViewModel(
         val uid = authRepository.currentUser?.uid ?: return
 
         viewModelScope.launch {
-            val isValid = ApiClient.verifyRazorpayPayment(orderId, paymentId, signature)
-            if (isValid) {
-                val result = bookingRepository.bookSlot(uid, booking.slot, booking.players, booking.guests, booking.totalAmount, orderId, paymentId, signature)
-                result.fold(
-                    onSuccess = {
-                        _uiState.update { it.copy(isBooking = false, bookingSuccess = true) }
-                        com.example.laketownturf.utils.SharedBookingState.pendingRebookData = null
-                        fetchSlotsForDate(_uiState.value.selectedDate)
-                        
-                        // Send success push notification
-                        viewModelScope.launch {
-                            val userResult = userRepository.getUser(uid)
-                            if (userResult.isSuccess) {
-                                val userToken = userResult.getOrNull()?.fcmToken
-                                if (!userToken.isNullOrBlank()) {
-                                    ApiClient.sendPushNotification(
-                                        token = userToken,
-                                        title = "Booking Confirmed!",
-                                        body = "Your slot on ${booking.slot.date} at ${com.example.laketownturf.utils.TimeUtils.formatTime12hr(booking.slot.startTime)} is confirmed."
-                                    )
-                                }
-                            }
+            val verified = ApiClient.verifyCashfreePayment(orderId)
+            if (verified != null) {
+                _uiState.update { it.copy(isBooking = false, bookingSuccess = true) }
+                com.example.laketownturf.utils.SharedBookingState.pendingRebookData = null
+                fetchSlotsForDate(_uiState.value.selectedDate)
+                viewModelScope.launch {
+                    val userResult = userRepository.getUser(uid)
+                    if (userResult.isSuccess) {
+                        val userToken = userResult.getOrNull()?.fcmToken
+                        if (!userToken.isNullOrBlank()) {
+                            ApiClient.sendPushNotification(
+                                token = userToken,
+                                title = "Payment received",
+                                body = "Your turf booking is awaiting office verification."
+                            )
                         }
-                    },
-                    onFailure = { e ->
-                        _uiState.update { it.copy(isBooking = false, paymentError = ErrorMessageHelper.getFriendlyMessage(e)) }
-                        viewModelScope.launch { bookingRepository.releaseSlotLock(booking.slot.slotId, uid) }
                     }
-                )
+                }
             } else {
-                _uiState.update { it.copy(isBooking = false, paymentError = "Payment verification failed") }
-                bookingRepository.releaseSlotLock(booking.slot.slotId, uid)
+                _uiState.update { it.copy(isBooking = false, paymentError = "Cashfree has not confirmed this payment yet. Check your booking history before trying payment again.") }
             }
             pendingBooking = null
         }

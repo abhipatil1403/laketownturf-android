@@ -194,9 +194,9 @@ class BookingRepository {
                     val lockedBy = lockSnap.getString("uid")
                     val lockedAt = lockSnap.getLong("timestamp") ?: 0L
                     
-                    // If someone else holds the lock and it's less than 5 minutes old
-                    if (lockedBy != uid && (now - lockedAt) < 5 * 60 * 1000) {
-                        throw Exception("Another user is currently booking this slot. Please try again in 5 minutes.")
+                    // Keep the slot reserved for the full Cashfree checkout window.
+                    if (lockedBy != uid && (now - lockedAt) < 15 * 60 * 1000) {
+                        throw Exception("Another user is currently booking this slot. Please try again in 15 minutes.")
                     }
                 }
 
@@ -235,7 +235,7 @@ class BookingRepository {
     /**
      * Attempts to book a slot using a Firestore transaction to prevent double-booking.
      */
-    suspend fun bookSlot(uid: String, slot: Slot, players: List<Player>, guests: List<Guest>, totalAmount: Double, razorpayOrderId: String, razorpayPaymentId: String, razorpaySignature: String): Result<Booking> {
+    suspend fun bookSlot(uid: String, slot: Slot, players: List<Player>, guests: List<Guest>, totalAmount: Double, cashfreeOrderId: String, cashfreePaymentId: String, receiptToken: String): Result<Booking> {
         return try {
             val uniqueBookingRef = bookingsCollection.document("booking_${slot.slotId}")
             val settingsRef = db.collection("settings").document("general")
@@ -284,9 +284,9 @@ class BookingRepository {
                     amount = totalAmount,
                     players = players,
                     guests = guests,
-                    razorpayOrderId = razorpayOrderId,
-                    razorpayPaymentId = razorpayPaymentId,
-                    razorpaySignature = razorpaySignature
+                    cashfreeOrderId = cashfreeOrderId,
+                    cashfreePaymentId = cashfreePaymentId,
+                    receiptVerificationToken = receiptToken
                 )
                 
                 // Create booking
@@ -305,9 +305,9 @@ class BookingRepository {
                 amount = totalAmount,
                 players = players,
                 guests = guests,
-                razorpayOrderId = razorpayOrderId,
-                razorpayPaymentId = razorpayPaymentId,
-                razorpaySignature = razorpaySignature
+                cashfreeOrderId = cashfreeOrderId,
+                cashfreePaymentId = cashfreePaymentId,
+                receiptVerificationToken = receiptToken
             )
             
             Result.success(successfulBooking)
@@ -343,21 +343,20 @@ class BookingRepository {
             val paymentId = booking.razorpayPaymentId
             val amount = booking.amount
 
-            if (paymentId == null || paymentId.isBlank()) {
+            if (!booking.cashfreeOrderId.isNullOrBlank()) {
+                val refundRequested = com.example.laketownturf.data.api.ApiClient.refundCashfreePayment(booking.cashfreeOrderId)
+                if (!refundRequested) throw Exception("Failed to request Cashfree refund.")
+            } else if (paymentId == null || paymentId.isBlank()) {
                 throw Exception("Cannot refund: No payment ID found.")
-            }
-
-            // Call the Netlify refund endpoint
-            val isRefunded = com.example.laketownturf.data.api.ApiClient.refundRazorpayPayment(paymentId, amount)
-            
-            if (!isRefunded) {
-                throw Exception("Failed to process refund through Razorpay.")
+            } else {
+                val isRefunded = com.example.laketownturf.data.api.ApiClient.refundRazorpayPayment(paymentId, amount)
+                if (!isRefunded) throw Exception("Failed to process refund through Razorpay.")
             }
 
             // Update Firestore document
             val updates = mapOf(
                 "status" to com.example.laketownturf.data.model.BookingStatus.CANCELLED,
-                "paymentStatus" to "refunded"
+                "paymentStatus" to if (!booking.cashfreeOrderId.isNullOrBlank()) "refund_pending" else "refunded"
             )
             
             bookingsCollection.document(booking.bookingId).update(updates).await()
