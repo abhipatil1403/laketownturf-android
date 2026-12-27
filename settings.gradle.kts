@@ -31,3 +31,4 @@ plugins {
 
 rootProject.name = "Lake Town Turf"
 include(":app")
+include(":verifier")

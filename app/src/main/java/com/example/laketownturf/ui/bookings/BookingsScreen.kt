@@ -50,9 +50,16 @@ fun BookingsScreen(
     val cs = MaterialTheme.colorScheme
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
 
+    var openReceipt by androidx.compose.runtime.saveable.rememberSaveable(deepLinkBookingId) {
+        androidx.compose.runtime.mutableStateOf(deepLinkBookingId?.startsWith("receipt:") == true)
+    }
+    if (openReceipt) {
+        uiState.bookings.firstOrNull { it.bookingId == deepLinkBookingId?.removePrefix("receipt:") && it.canIssueReceipt() }
+            ?.let { ReceiptPreview(it) { openReceipt = false } }
+    }
     LaunchedEffect(deepLinkBookingId) {
         if (deepLinkBookingId != null) {
-            viewModel.handleDeepLink(deepLinkBookingId)
+            viewModel.handleDeepLink(deepLinkBookingId.removePrefix("receipt:"))
         }
     }
     

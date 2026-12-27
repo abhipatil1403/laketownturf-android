@@ -197,7 +197,7 @@ private fun PlayerGraph(
     val route = entry?.destination?.route
     if (route != null) SideEffect(onRouteReady)
     LaunchedEffect(route, pendingLink, session?.uid) {
-        if (route?.startsWith("main/") != true) return@LaunchedEffect
+        if (route?.startsWith("main/") != true && route !in listOf(Routes.ANALYTICS, Routes.FAVORITES)) return@LaunchedEffect
         if (session == null) {
             navController.navigate(Routes.SIGN_IN) { popUpTo(navController.graph.id) }
             return@LaunchedEffect
@@ -385,7 +385,7 @@ private fun PlayerGraph(
             )
         }
         
-        composable(Routes.ANALYTICS) {
+        composable(Routes.ANALYTICS, deepLinks = listOf(navDeepLink { uriPattern = "laketownturf://analytics" })) {
             com.example.laketownturf.ui.profile.AnalyticsScreen(
                 onNavigateBack = { navController.popBackStack() }
             )
