@@ -51,7 +51,7 @@ fun FavoritesScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Favorite Players", fontWeight = FontWeight.Bold) },
+                title = { Text(androidx.compose.ui.res.stringResource(com.example.laketownturf.R.string.favorite_players), fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -126,7 +126,7 @@ fun FavoritesScreen(
                             IconButton(onClick = { playerPendingRemoval = player }) {
                                 Icon(
                                     Icons.Filled.PersonRemove,
-                                    contentDescription = "Remove Favorite",
+                                    contentDescription = "Remove from favorites",
                                     tint = MaterialTheme.colorScheme.error
                                 )
                             }

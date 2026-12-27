@@ -291,7 +291,7 @@ class HomeViewModel(
         val uid = authRepository.currentUser?.uid
         
         if (uid == null) {
-            _uiState.update { it.copy(error = "User not logged in.") }
+            _uiState.update { it.copy(error = "Please sign in again.") }
             return
         }
 
@@ -387,7 +387,7 @@ class HomeViewModel(
     private fun verifyAndBook(orderId: String) {
         val booking = pendingBooking
         if (booking == null) {
-            _uiState.update { it.copy(isBooking = false, error = "Booking context lost") }
+            _uiState.update { it.copy(isBooking = false, error = "Check Bookings before trying again.") }
             return
         }
 
@@ -407,13 +407,14 @@ class HomeViewModel(
                             ApiClient.sendPushNotification(
                                 token = userToken,
                                 title = "Payment received",
-                                body = "Your turf booking is awaiting office verification."
+                                body = "Your booking is pending office approval. Tap to view it in Bookings.",
+                                link = "laketownturf://bookings?bookingId=" + android.net.Uri.encode("booking_${booking.slot.slotId}")
                             )
                         }
                     }
                 }
             } else {
-                _uiState.update { it.copy(isBooking = false, paymentError = "Cashfree has not confirmed this payment yet. Check your booking history before trying payment again.") }
+                _uiState.update { it.copy(isBooking = false, paymentError = "Cashfree has not confirmed this payment yet. Check Bookings before trying again.") }
             }
             pendingBooking = null
         }

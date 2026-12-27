@@ -63,14 +63,14 @@ fun PendingApprovalScreen(
     if (showLogoutDialog) {
         AlertDialog(
             onDismissRequest = { showLogoutDialog = false },
-            title = { Text("Logout") },
-            text = { Text("Are you sure you want to log out?") },
+            title = { Text("Sign out?") },
+            text = { Text("Are you sure you want to sign out?") },
             confirmButton = {
                 TextButton(onClick = {
                     showLogoutDialog = false
                     onLogout()
                 }) {
-                    Text("Yes, Logout", color = MaterialTheme.colorScheme.error)
+                    Text(androidx.compose.ui.res.stringResource(com.example.laketownturf.R.string.sign_out), color = MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = {
@@ -151,7 +151,7 @@ fun PendingApprovalScreen(
             Spacer(modifier = Modifier.height(32.dp))
 
             Text(
-                text = if (isRevoked) "Access Revoked" else "Account Pending Approval",
+                text = if (isRevoked) "Access revoked" else "Account pending approval",
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold,
                 color = if (isRevoked) MaterialTheme.colorScheme.error else cs.onBackground,
@@ -180,7 +180,7 @@ fun PendingApprovalScreen(
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
                         Text(
-                            text = "Reason for Revocation",
+                            text = "Reason for revocation",
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.error
@@ -200,7 +200,7 @@ fun PendingApprovalScreen(
 
             // Refresh button
             LTTSecondaryButton(
-                text = if (isLoading) "Checking..." else "Refresh Status",
+                text = if (isLoading) "Checking..." else "Refresh status",
                 onClick = onRefreshStatus,
                 enabled = !isLoading,
                 modifier = Modifier.fillMaxWidth(),
@@ -210,7 +210,7 @@ fun PendingApprovalScreen(
 
             // Logout button
             LTTDangerButton(
-                text = "Logout",
+                text = androidx.compose.ui.res.stringResource(com.example.laketownturf.R.string.sign_out),
                 onClick = { showLogoutDialog = true },
                 modifier = Modifier.fillMaxWidth(),
             )

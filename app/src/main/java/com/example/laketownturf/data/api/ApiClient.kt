@@ -46,7 +46,7 @@ object ApiClient {
             val response = connection.inputStream.bufferedReader().use { it.readText() }
             JSONObject(response).let { CashfreeOrder(it.getString("order_id"), it.getString("payment_session_id")) }
         } catch (_: java.net.SocketTimeoutException) {
-            error("Checkout timed out. Check My Bookings before retrying.")
+            error("Checkout timed out. Check Bookings before retrying.")
         } catch (_: java.io.IOException) {
             error("Could not reach checkout. Check your internet connection.")
         } catch (_: org.json.JSONException) {
@@ -206,7 +206,7 @@ object ApiClient {
         }
         return@withContext false
     }
-    suspend fun sendPushNotification(token: String, title: String, body: String): Boolean = withContext(Dispatchers.IO) {
+    suspend fun sendPushNotification(token: String, title: String, body: String, link: String): Boolean = withContext(Dispatchers.IO) {
         try {
             val url = URL("$BASE_URL/notify")
             val connection = url.openConnection() as HttpURLConnection
@@ -218,6 +218,7 @@ object ApiClient {
             jsonParam.put("token", token)
             jsonParam.put("title", title)
             jsonParam.put("body", body)
+            jsonParam.put("data", JSONObject().put("link", link))
 
             OutputStreamWriter(connection.outputStream).use { writer ->
                 writer.write(jsonParam.toString())

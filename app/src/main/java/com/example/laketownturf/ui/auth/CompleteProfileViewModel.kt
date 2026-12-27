@@ -103,7 +103,7 @@ class CompleteProfileViewModel(
         }
 
         if (state.type == UserType.OUTSIDER && state.address.isBlank()) {
-            _uiState.update { it.copy(error = "Address is required for outsiders") }
+            _uiState.update { it.copy(error = "Enter your full address as a guest.") }
             return
         }
 

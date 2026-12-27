@@ -115,7 +115,7 @@ fun SignInScreen(viewModel: SignInViewModel, onSignInSuccess: (SignInResult) -> 
                         }
                     }, imeAction = ImeAction.Done, onImeAction = { submit() })
                 if (create) {
-                    Text("Use at least 6 characters. New players need admin approval before booking.",
+                    Text("Use at least 6 characters. New players need office approval before booking.",
                         style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
                 } else {
                     TextButton(onClick = { switch(AccessMode.RESET) }, enabled = !busy,

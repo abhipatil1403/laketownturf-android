@@ -133,14 +133,14 @@ fun HomeScreen(
                     )
                 }
             },
-            title = { Text("Booking Successful!") },
-            text = { Text("Your Cashfree payment was verified. Your booking is waiting for office verification. View it in My bookings.") },
+            title = { Text("Payment received") },
+            text = { Text("Your booking is pending office approval. Check its status in Bookings.") },
             confirmButton = {
                 TextButton(onClick = { 
                     selectedSlotToBook = null
                     viewModel.clearBookingSuccess() 
                 }) {
-                    Text("Awesome!")
+                    Text("Done")
                 }
             },
             containerColor = cs.surface,
@@ -170,11 +170,11 @@ fun HomeScreen(
                     )
                 }
             },
-            title = { Text("Payment Failed") },
+            title = { Text("Payment update") },
             text = { Text(uiState.paymentError ?: "An unknown error occurred during payment.") },
             confirmButton = {
                 TextButton(onClick = { viewModel.clearPaymentError() }) {
-                    Text("Try Again", color = MaterialTheme.colorScheme.error)
+                    Text("Close", color = MaterialTheme.colorScheme.error)
                 }
             },
             containerColor = cs.surface,
@@ -382,7 +382,7 @@ fun BookingDetailsSheet(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Book Slot",
+                        text = "Book slot",
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.ExtraBold,
                         color = cs.onSurface
@@ -405,7 +405,7 @@ fun BookingDetailsSheet(
             Spacer(modifier = Modifier.height(24.dp))
 
             // Players Section
-            Text("Resident Players", color = cs.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
+            Text("Resident players", color = cs.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
             Spacer(modifier = Modifier.height(8.dp))
             
             players.forEachIndexed { index, player ->
@@ -424,7 +424,7 @@ fun BookingDetailsSheet(
                                 }) {
                                     Icon(
                                         if (isSaved) Icons.Default.Star else Icons.Default.StarBorder,
-                                        contentDescription = if (isSaved) "Remove from saved" else "Save player",
+                                        contentDescription = if (isSaved) "Remove from favorites" else "Add to favorites",
                                         tint = if (isSaved) cs.primary else cs.onSurfaceVariant
                                     )
                                 }
@@ -468,7 +468,7 @@ fun BookingDetailsSheet(
                                 players = updated
                                 nameDropdownExpanded = true
                             },
-                            label = "Full Name",
+                            label = "Full name",
                             modifier = Modifier.fillMaxWidth()
                         )
                         androidx.compose.animation.AnimatedVisibility(
@@ -548,7 +548,7 @@ fun BookingDetailsSheet(
                 ) {
                     Icon(Icons.Default.Add, contentDescription = null)
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("Add Resident")
+                    Text("Add resident")
                 }
                 TextButton(
                     onClick = { showSavedPlayersModal = true },
@@ -556,7 +556,7 @@ fun BookingDetailsSheet(
                 ) {
                     Icon(Icons.Default.Person, contentDescription = null)
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("From Saved")
+                    Text("Favorites")
                 }
             }
 
@@ -565,7 +565,7 @@ fun BookingDetailsSheet(
             Spacer(modifier = Modifier.height(16.dp))
 
             // Guests Section
-            Text("Guest Passes (${guestFee.money()} each)", color = cs.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
+            Text("Guest passes (${guestFee.money()} each)", color = cs.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
             Spacer(modifier = Modifier.height(8.dp))
             
             guests.forEachIndexed { index, guest ->
@@ -577,7 +577,7 @@ fun BookingDetailsSheet(
                             updated[index] = guest.copy(name = newName)
                             guests = updated
                         },
-                        placeholder = { Text("Guest Name", color = cs.onSurfaceVariant.copy(alpha = 0.5f)) },
+                        placeholder = { Text("Guest name", color = cs.onSurfaceVariant.copy(alpha = 0.5f)) },
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = cs.primary,
                             unfocusedBorderColor = cs.outline,
@@ -604,7 +604,7 @@ fun BookingDetailsSheet(
             ) {
                 Icon(Icons.Default.Add, contentDescription = null)
                 Spacer(modifier = Modifier.width(4.dp))
-                Text("Add Guest Pass")
+                Text("Add guest pass")
             }
 
             Spacer(modifier = Modifier.height(24.dp))
@@ -629,7 +629,7 @@ fun BookingDetailsSheet(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text("Total Amount", color = cs.onSurfaceVariant, style = MaterialTheme.typography.titleMedium)
+                Text("Total amount", color = cs.onSurfaceVariant, style = MaterialTheme.typography.titleMedium)
                 Text(totalAmount.money(), color = cs.primary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
             }
             
@@ -659,7 +659,7 @@ fun BookingDetailsSheet(
                     guests.all { it.name.isNotBlank() }
 
                 LTTButton(
-                    text = "Continue to Payment",
+                    text = "Continue to payment",
                     onClick = { 
                         onConfirm(players, guests.map { it.copy(fee = guestFee) }, totalAmount)
                     },
@@ -725,7 +725,7 @@ fun SlotCard(
     val waiting = currentUserId != null && currentUserId in slot.waitlistUsers
     val status = when {
         mine -> "Your booking"
-        isPast -> "Ended"
+        isPast -> "Unavailable"
         slot.isBooked -> "Booked"
         else -> "Available"
     }
@@ -773,12 +773,12 @@ fun SlotCard(
                         onClick = {
                             val shareIntent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
                                 type = "text/plain"
-                                val formattedDate = try { java.time.LocalDate.parse(slot.date).format(java.time.format.DateTimeFormatter.ofPattern("MMM dd, yyyy")) } catch (e: Exception) { slot.date }
+                                val formattedDate = try { java.time.LocalDate.parse(slot.date).format(java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy")) } catch (e: Exception) { slot.date }
                                 val formattedTime = "${TimeUtils.formatTime12hr(slot.startTime)} - ${TimeUtils.formatTime12hr(slot.endTime)}"
                                 val message = "Let's play at Lake Town Turf on $formattedDate at $formattedTime! \n\nBook the slot here: https://lake-town-turf-admin.netlify.app/invite?date=${slot.date}&slotId=${slot.slotId}"
                                 putExtra(android.content.Intent.EXTRA_TEXT, message)
                             }
-                            context.startActivity(android.content.Intent.createChooser(shareIntent, "Invite Friends"))
+                            context.startActivity(android.content.Intent.createChooser(shareIntent, "Invite friends"))
                         },
                     ) {
                         Icon(Icons.Default.Send, "Share slot", Modifier.size(20.dp), tint = if (featured) ink else cs.onSurfaceVariant)
@@ -825,7 +825,7 @@ fun SavedPlayersModal(
         contentColor = cs.onSurface
     ) {
         Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp).padding(bottom = 32.dp)) {
-            Text("Saved Players", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = cs.primary)
+            Text(androidx.compose.ui.res.stringResource(com.example.laketownturf.R.string.favorite_players), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = cs.primary)
             Spacer(modifier = Modifier.height(16.dp))
             OutlinedTextField(
                 value = searchQuery,
@@ -845,7 +845,7 @@ fun SavedPlayersModal(
             
             if (savedPlayers.isEmpty()) {
                 Box(modifier = Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
-                    Text("No saved players yet. Click the ⭐ next to a player to save them!", textAlign = androidx.compose.ui.text.style.TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Tap the star next to a player to add them to favorites.", textAlign = androidx.compose.ui.text.style.TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             } else if (filteredPlayers.isEmpty()) {
                 Box(modifier = Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {

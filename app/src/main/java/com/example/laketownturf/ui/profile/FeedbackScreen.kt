@@ -51,7 +51,7 @@ fun FeedbackScreen(onNavigateBack: () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Send feedback") },
+                title = { Text(androidx.compose.ui.res.stringResource(com.example.laketownturf.R.string.feedback)) },
                 navigationIcon = { IconButton(onClick = onNavigateBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } }
             )
         }

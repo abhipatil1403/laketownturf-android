@@ -133,7 +133,7 @@ internal fun AppNavigation(
                 authRepository.signOut()
                 consumeLink()
                 current = LaunchSession(null, Routes.SIGN_IN)
-            }) { Text("Sign out") }
+            }) { Text(androidx.compose.ui.res.stringResource(com.example.laketownturf.R.string.sign_out)) }
         }
         SideEffect(onRouteReady)
         return

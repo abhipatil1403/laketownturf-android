@@ -68,7 +68,7 @@ fun AnalyticsScreen(onNavigateBack: () -> Unit, viewModel: ProfileViewModel = vi
                     Metrics("Matches" to life.matches.toString(), "Pitch time" to life.duration)
                     Metrics("Guests" to life.guests.toString(), "Spent" to money(life.spent))
                     HorizontalDivider(color = cs.outlineVariant)
-                    Metrics("Favourite day" to life.day, "Usual start" to life.time)
+                    Metrics("Favorite day" to life.day, "Usual start" to life.time)
                 }
             }
             Text("Matches count once a confirmed slot ends. Attendance isn’t tracked.",

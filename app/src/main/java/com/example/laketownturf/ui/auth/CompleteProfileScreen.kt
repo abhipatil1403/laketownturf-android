@@ -92,7 +92,7 @@ fun CompleteProfileScreen(
                 horizontalAlignment = Alignment.Start,
             ) {
                 Text(
-                    text = "Player details",
+                    text = "Player Details",
                     style = MaterialTheme.typography.headlineLarge,
                     fontWeight = FontWeight.ExtraBold,
                     color = cs.onBackground,
@@ -137,7 +137,7 @@ fun CompleteProfileScreen(
             LTTTextField(
                 value = uiState.phone,
                 onValueChange = viewModel::onPhoneChange,
-                label = "Phone Number",
+                label = "Phone number",
                 placeholder = "98765 43210",
                 keyboardType = KeyboardType.Phone,
                 error = uiState.phoneError,
@@ -172,7 +172,7 @@ fun CompleteProfileScreen(
                 ) {
                     androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
                         Text(
-                            text = "Yes, Resident",
+                            text = "Yes, resident",
                             color = if (uiState.type == UserType.SOCIETY) cs.onPrimaryContainer else cs.onSurfaceVariant,
                             fontWeight = if (uiState.type == UserType.SOCIETY) FontWeight.Bold else FontWeight.Normal
                         )
@@ -192,7 +192,7 @@ fun CompleteProfileScreen(
                 ) {
                     androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
                         Text(
-                            text = "No, Outsider",
+                            text = "No, guest",
                             color = if (uiState.type == UserType.OUTSIDER) cs.onPrimaryContainer else cs.onSurfaceVariant,
                             fontWeight = if (uiState.type == UserType.OUTSIDER) FontWeight.Bold else FontWeight.Normal
                         )
@@ -240,7 +240,7 @@ fun CompleteProfileScreen(
                     LTTTextField(
                         value = uiState.address,
                         onValueChange = viewModel::onAddressChange,
-                        label = "Full Address",
+                        label = "Full address",
                         placeholder = "Enter your complete residential address",
                         keyboardCapitalization = KeyboardCapitalization.Words,
                         singleLine = false,
@@ -295,7 +295,7 @@ fun CompleteProfileScreen(
 
             // Submit Button
             LTTButton(
-                text = "Submit for Verification",
+                text = "Request approval",
                 onClick = viewModel::submitProfile,
                 isLoading = uiState.isLoading,
                 enabled = uiState.name.isNotBlank() && uiState.phone.length == 10 &&

@@ -197,8 +197,8 @@ fun BookingCard(
         
         AlertDialog(
             onDismissRequest = { if (!isCancelling) showCancelDialog = false },
-            title = { Text("Cancel Booking?") },
-            text = { Text("Are you sure you want to cancel this booking? A refund will be processed immediately to your original payment method. This cannot be undone.") },
+            title = { Text("Cancel booking?") },
+            text = { Text("Cancelling will request a refund to your original payment method. This cannot be undone.") },
             confirmButton = {
                 TextButton(
                     onClick = { onCancel(booking) },
@@ -208,7 +208,7 @@ fun BookingCard(
                         CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.error)
                         Spacer(modifier = Modifier.width(8.dp))
                     }
-                    Text("Yes, Cancel", color = if (isCancelling) MaterialTheme.colorScheme.error.copy(alpha = 0.5f) else MaterialTheme.colorScheme.error)
+                    Text("Cancel booking", color = if (isCancelling) MaterialTheme.colorScheme.error.copy(alpha = 0.5f) else MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = {
@@ -216,7 +216,7 @@ fun BookingCard(
                     onClick = { showCancelDialog = false },
                     enabled = !isCancelling
                 ) {
-                    Text("No, Keep it")
+                    Text("Keep booking")
                 }
             },
             containerColor = cs.surface,
@@ -278,7 +278,7 @@ fun BookingCard(
                 }
                 
                 Column(horizontalAlignment = Alignment.End) {
-                    Text("Total Paid", color = cs.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
+                    Text("Total paid", color = cs.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         booking.amount.money(), 
@@ -300,7 +300,7 @@ fun BookingCard(
                 ) {
                     Column {
                         Text(
-                            text = "Cancellation Reason",
+                            text = "Cancellation reason",
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.error
@@ -335,12 +335,12 @@ fun BookingCard(
                         onClick = {
                             val shareIntent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
                                 type = "text/plain"
-                                val formattedDate = try { java.time.LocalDate.parse(booking.date).format(java.time.format.DateTimeFormatter.ofPattern("MMM dd, yyyy")) } catch (e: Exception) { booking.date }
+                                val formattedDate = try { java.time.LocalDate.parse(booking.date).format(java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy")) } catch (e: Exception) { booking.date }
                                 val formattedTime = "${com.example.laketownturf.utils.TimeUtils.formatTime12hr(booking.startTime)} - ${com.example.laketownturf.utils.TimeUtils.formatTime12hr(booking.endTime)}"
                                 val message = "Hey! I've booked Lake Town Turf for $formattedDate at $formattedTime. \n\nView details here: https://lake-town-turf-admin.netlify.app/booking/${booking.bookingId}"
                                 putExtra(android.content.Intent.EXTRA_TEXT, message)
                             }
-                            context.startActivity(android.content.Intent.createChooser(shareIntent, "Share Booking"))
+                            context.startActivity(android.content.Intent.createChooser(shareIntent, "Share booking"))
                         },
                         modifier = (if (hasReceipt) Modifier.width(48.dp) else Modifier.weight(1f)).heightIn(min = 48.dp),
                         shape = RoundedCornerShape(14.dp), contentPadding = PaddingValues(horizontal = 2.dp)
@@ -366,7 +366,7 @@ fun BookingCard(
                     border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.error),
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)
                 ) {
-                    Text("Cancel Booking ($timeRemainingString)", fontWeight = FontWeight.Bold)
+                    Text("Cancel booking ($timeRemainingString)", fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -423,7 +423,7 @@ fun EmptyBookingsState() {
         Spacer(modifier = Modifier.height(32.dp))
 
         Text(
-            text = "No Bookings Yet",
+            text = "No bookings yet",
             style = MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.Bold,
             color = cs.onBackground,

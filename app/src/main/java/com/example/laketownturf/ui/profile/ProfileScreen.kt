@@ -100,14 +100,14 @@ fun ProfileScreen(
     if (showLogoutDialog) {
         AlertDialog(
             onDismissRequest = { showLogoutDialog = false },
-            title = { Text("Logout") },
-            text = { Text("Are you sure you want to log out?") },
+            title = { Text("Sign out?") },
+            text = { Text("Are you sure you want to sign out?") },
             confirmButton = {
                 TextButton(onClick = {
                     showLogoutDialog = false
                     viewModel.logout()
                 }) {
-                    Text("Yes, Logout", color = MaterialTheme.colorScheme.error)
+                    Text(androidx.compose.ui.res.stringResource(com.example.laketownturf.R.string.sign_out), color = MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = {
@@ -124,7 +124,7 @@ fun ProfileScreen(
     if (showContactOfficeDialog) {
         AlertDialog(
             onDismissRequest = { showContactOfficeDialog = false },
-            title = { Text("Contact Office") },
+            title = { Text(androidx.compose.ui.res.stringResource(com.example.laketownturf.R.string.contact_office)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (officeSettings.officePhone.isNotBlank()) Text("Phone: ${officeSettings.officePhone}")
@@ -378,7 +378,7 @@ fun ProfileScreen(
                             color = cs.onSurface
                         )
                         Text(
-                            text = "${stats.totalMatches} matches  ·  ${stats.unlockedBadges.size} of ${stats.badges.size} badges",
+                            text = "${androidx.compose.ui.res.pluralStringResource(com.example.laketownturf.R.plurals.match_count, stats.totalMatches, stats.totalMatches)}  ·  ${stats.unlockedBadges.size} of ${stats.badges.size} badges",
                             style = MaterialTheme.typography.bodySmall,
                             color = cs.onSurfaceVariant
                         )
@@ -423,20 +423,20 @@ fun ProfileScreen(
                     Spacer(modifier = Modifier.width(16.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Manage Favorites",
+                            text = androidx.compose.ui.res.stringResource(com.example.laketownturf.R.string.favorite_players),
                             style = MaterialTheme.typography.bodyLarge,
                             fontWeight = FontWeight.Bold,
                             color = cs.onSurface
                         )
                         Text(
-                            text = "${uiState.savedPlayers.size} Players Saved",
+                            text = androidx.compose.ui.res.pluralStringResource(com.example.laketownturf.R.plurals.players_saved, uiState.savedPlayers.size, uiState.savedPlayers.size),
                             style = MaterialTheme.typography.bodySmall,
                             color = cs.onSurfaceVariant
                         )
                     }
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                        contentDescription = "Manage",
+                        contentDescription = null,
                         tint = cs.onSurfaceVariant
                     )
                 }
@@ -460,7 +460,7 @@ fun ProfileScreen(
                     if (user.type == UserType.SOCIETY) {
                         ProfileInfoRow(
                             icon = Icons.Outlined.Apartment,
-                            label = "Flat Number",
+                            label = "Flat number",
                             value = user.flatNo,
                         )
                     } else {
@@ -554,7 +554,7 @@ fun ProfileScreen(
                             color = cs.onSurfaceVariant,
                         )
                         Text(
-                            text = if (isDarkMode) "Dark Mode" else "Light Mode",
+                            text = if (isDarkMode) "Dark mode" else "Light mode",
                             style = MaterialTheme.typography.bodyLarge,
                             fontWeight = FontWeight.Medium,
                             color = cs.onSurface,
@@ -624,7 +624,7 @@ fun ProfileScreen(
                         modifier = Modifier.fillMaxWidth().clickable(onClick = onNavigateToFeedback).padding(horizontal = 20.dp, vertical = 16.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text("Feedback", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = cs.onSurface, modifier = Modifier.weight(1f))
+                        Text(androidx.compose.ui.res.stringResource(com.example.laketownturf.R.string.feedback), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = cs.onSurface, modifier = Modifier.weight(1f))
                         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = cs.onSurfaceVariant)
                     }
                     HorizontalDivider(color = cs.outlineVariant.copy(alpha = 0.5f), modifier = Modifier.padding(horizontal = 20.dp))
@@ -632,7 +632,7 @@ fun ProfileScreen(
                         modifier = Modifier.fillMaxWidth().clickable { showContactOfficeDialog = true }.padding(horizontal = 20.dp, vertical = 16.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text("Contact Office", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = cs.onSurface, modifier = Modifier.weight(1f))
+                        Text(androidx.compose.ui.res.stringResource(com.example.laketownturf.R.string.contact_office), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = cs.onSurface, modifier = Modifier.weight(1f))
                         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = cs.onSurfaceVariant)
                     }
                 }
@@ -642,7 +642,7 @@ fun ProfileScreen(
 
             // Logout
             LTTDangerButton(
-                text = "Logout",
+                text = androidx.compose.ui.res.stringResource(com.example.laketownturf.R.string.sign_out),
                 onClick = { showLogoutDialog = true },
                 modifier = Modifier.fillMaxWidth(),
             )
