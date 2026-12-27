@@ -2,7 +2,7 @@
     <color name="launch_green">#0AB95D</color>
     <style name="VerifyStart" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/launch_green</item>
-        <item name="windowSplashScreenAnimatedIcon">@drawable/verify</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/verify_launcher</item>
         <item name="postSplashScreenTheme">@style/VerifyTheme</item>
         <item name="android:windowBackground">@color/launch_green</item>
         <item name="android:statusBarColor">@color/launch_green</item>
