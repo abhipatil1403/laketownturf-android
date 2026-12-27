@@ -39,7 +39,9 @@ internal fun TurfBreak(state: HomeUiState, select: (LocalDate) -> Unit) {
         Column(Modifier.fillMaxWidth().padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             SubcomposeAsyncImage(model = "file:///android_asset/closures/$kind.webp",
-                contentDescription = null, modifier = Modifier.fillMaxWidth().height(146.dp),
+                contentDescription = null,
+                contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                modifier = Modifier.widthIn(max = 312.dp).fillMaxWidth().aspectRatio(3f / 2f),
                 error = {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Surface(color = colors.primaryContainer, shape = androidx.compose.foundation.shape.CircleShape) {
