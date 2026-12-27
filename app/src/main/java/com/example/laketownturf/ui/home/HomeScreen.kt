@@ -241,43 +241,7 @@ fun HomeScreen(
                         com.example.laketownturf.ui.components.ShimmerBox(height = 84.dp)
                     }
                     uiState.isMaintenanceActive -> item {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 12.dp),
-                            contentAlignment = Alignment.TopCenter
-                        ) {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                modifier = Modifier
-                                    .background(cs.errorContainer, shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp))
-                                    .padding(24.dp)
-                            ) {
-                                androidx.compose.material.icons.Icons.Default.let {
-                                    // Use standard alert icon
-                                    androidx.compose.material3.Icon(
-                                        imageVector = androidx.compose.material.icons.Icons.Default.Info,
-                                        contentDescription = "Maintenance",
-                                        tint = cs.onErrorContainer,
-                                        modifier = Modifier.size(48.dp)
-                                    )
-                                }
-                                Spacer(modifier = Modifier.height(16.dp))
-                                Text(
-                                    text = "Bookings Paused",
-                                    style = MaterialTheme.typography.titleLarge,
-                                    fontWeight = FontWeight.Bold,
-                                    color = cs.onErrorContainer
-                                )
-                                Spacer(modifier = Modifier.height(8.dp))
-                                Text(
-                                    text = uiState.maintenanceMessage ?: "The turf is currently not accepting bookings. Please check back later.",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = cs.onErrorContainer,
-                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                                )
-                            }
-                        }
+                        TurfBreak(uiState, viewModel::onDateSelected)
                     }
                     uiState.slots.isEmpty() -> item {
                         Surface(shape = MaterialTheme.shapes.large, color = cs.surface) {
@@ -286,6 +250,14 @@ fun HomeScreen(
                         }
                     }
                     else -> {
+                        uiState.calendar.dateOverrides[uiState.selectedDate.toString()]?.let { special ->
+                            item {
+                                Surface(shape = MaterialTheme.shapes.large, color = cs.primaryContainer) {
+                                    Text(special.message.ifBlank { "Special timings for this date" },
+                                        Modifier.fillMaxWidth().padding(16.dp), color = cs.onPrimaryContainer)
+                                }
+                            }
+                        }
                         items(ordered, key = { it.slotId }) { slot ->
                             SlotCard(
                                 pricing = uiState.pricing,

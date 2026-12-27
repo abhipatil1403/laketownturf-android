@@ -28,7 +28,14 @@ data class WeeklySchedule(
     }
 }
 
+data class DateSchedule(
+    val kind: String = "special",
+    val message: String = "",
+    val slots: List<SlotWindow> = emptyList()
+)
+
 data class AppSettings(
+    val dateOverrides: Map<String, DateSchedule> = emptyMap(),
     val schedule: WeeklySchedule = WeeklySchedule(),
     val closedDays: List<Long> = listOf(1L),
     val pricing: com.example.laketownturf.data.model.Pricing = com.example.laketownturf.data.model.Pricing(),
@@ -39,7 +46,15 @@ data class AppSettings(
     val officePhone: String = "",
     val officeEmail: String = ""
 ) {
-    fun isClosed(date: LocalDate) = (date.dayOfWeek.value % 7).toLong() in closedDays
+    fun scheduleFor(date: LocalDate): WeeklySchedule {
+        val custom = dateOverrides[date.toString()] ?: return schedule
+        return schedule.copy(days = mapOf((date.dayOfWeek.value % 7).toString() to custom.slots))
+    }
+
+    fun isClosed(date: LocalDate): Boolean {
+        dateOverrides[date.toString()]?.let { return it.slots.isEmpty() }
+        return (date.dayOfWeek.value % 7).toLong() in closedDays || schedule.slots(date).isEmpty()
+    }
 
     fun isMaintenanceActiveForDate(date: LocalDate): Boolean {
         if (!maintenanceMode) return false

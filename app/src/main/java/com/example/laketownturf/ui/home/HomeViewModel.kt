@@ -37,6 +37,7 @@ data class PendingBooking(
 )
 
 data class HomeUiState(
+    val calendar: com.example.laketownturf.data.repository.AppSettings = com.example.laketownturf.data.repository.AppSettings(),
     val pricing: com.example.laketownturf.data.model.Pricing = com.example.laketownturf.data.model.Pricing(),
     val minute: java.time.LocalDateTime = TurfClock.minutes.value,
     val selectedDate: LocalDate = minute.toLocalDate(),
@@ -181,12 +182,13 @@ class HomeViewModel(
         viewModelScope.launch {
             settingsRepository.observeSettings().collect { settings ->
                 val selected = _uiState.value.selectedDate
-                val changed = currentSettings?.schedule != settings.schedule || currentSettings?.isClosed(selected) != settings.isClosed(selected)
+                val changed = currentSettings?.scheduleFor(selected) != settings.scheduleFor(selected) || currentSettings?.isClosed(selected) != settings.isClosed(selected)
                 currentSettings = settings
                 _uiState.update { currentState ->
                     val isMaintenance = settings.isMaintenanceActiveForDate(currentState.selectedDate)
                     currentState.copy(
                         isMaintenanceActive = isMaintenance || settings.isClosed(currentState.selectedDate),
+                        calendar = settings,
                         pricing = settings.pricing,
                         maintenanceMessage = if (settings.isClosed(currentState.selectedDate)) "The turf is closed on this day." else if (isMaintenance) settings.maintenanceMessage else null
                     )
@@ -247,7 +249,7 @@ class HomeViewModel(
             return
         }
         fetchJob = viewModelScope.launch {
-            bookingRepository.getSlotsForDateFlow(dateStr, currentSettings?.schedule ?: return@launch).collect { result ->
+            bookingRepository.getSlotsForDateFlow(dateStr, currentSettings?.scheduleFor(date) ?: return@launch).collect { result ->
                 if (_uiState.value.selectedDate != date) return@collect
                 result.fold(
                     onSuccess = { slots ->
