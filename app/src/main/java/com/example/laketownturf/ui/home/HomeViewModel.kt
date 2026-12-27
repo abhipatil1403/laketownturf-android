@@ -4,6 +4,7 @@ import com.example.laketownturf.utils.TurfClock
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.laketownturf.data.model.Booking
+import com.example.laketownturf.data.model.BookingStatus
 import com.example.laketownturf.data.model.Player
 import com.example.laketownturf.data.model.Guest
 import com.example.laketownturf.data.model.Slot
@@ -74,24 +75,25 @@ class HomeViewModel(
     private var lastBookingAttemptTime: Long = 0L
 
     private var currentSettings: com.example.laketownturf.data.repository.AppSettings? = null
-    private data class Preferences(val dates: Set<String>, val time: String?, val day: String?, val period: String)
+    private data class Preferences(
+        val dates: Set<LocalDate>,
+        val byDay: Map<java.time.DayOfWeek, Map<String, Int>>,
+        val byTime: Map<String, Int>
+    )
     private var preferences: Preferences? = null
-    private fun period(time: String) = when (time.substringBefore(":").toInt()) {
-        in 0..11 -> "Morning"
-        in 12..16 -> "Afternoon"
-        else -> "Evening"
-    }
 
-    private fun preferencesFor(bookings: List<Booking>): Preferences? {
-        val valid = bookings.filter {
-            it.status in listOf(com.example.laketownturf.data.model.BookingStatus.CONFIRMED,
-                com.example.laketownturf.data.model.BookingStatus.COMPLETED) &&
-                runCatching { LocalDate.parse(it.date); java.time.LocalTime.parse(it.startTime) }.isSuccess
-        }
-        if (valid.isEmpty()) return null
-        fun favourite(key: (Booking) -> String) = valid.groupingBy(key).eachCount().maxByOrNull { it.value }?.key
-        return Preferences(valid.map { it.date }.toSet(), favourite { it.startTime },
-            favourite { LocalDate.parse(it.date).dayOfWeek.name }, favourite { period(it.startTime) } ?: "Evening")
+    private fun preferencesFor(bookings: List<Booking>): Preferences {
+        val valid = bookings.mapNotNull { booking ->
+            if (booking.status !in setOf(BookingStatus.CONFIRMED, BookingStatus.COMPLETED)) return@mapNotNull null
+            runCatching { LocalDate.parse(booking.date) to java.time.LocalTime.parse(booking.startTime).toString() }.getOrNull()
+        }.distinct()
+        val today = TurfClock.now().toLocalDate()
+        val history = valid.filter { it.first < today }
+        return Preferences(
+            valid.map { it.first }.toSet(),
+            history.groupBy { it.first.dayOfWeek }.mapValues { (_, times) -> times.groupingBy { it.second }.eachCount() },
+            history.groupingBy { it.second }.eachCount()
+        )
     }
 
     init {
@@ -105,9 +107,7 @@ class HomeViewModel(
                     preferences = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
                         preferencesFor(bookings)
                     }
-                    if (_uiState.value.slots.isNotEmpty()) {
-                        calculateRecommendation(_uiState.value.slots)
-                    }
+                    _uiState.update { it.withRecommendation() }
                 }
             }
         }
@@ -118,12 +118,10 @@ class HomeViewModel(
                 val previous = _uiState.value
                 val day = minute.toLocalDate()
                 val selected = TurfClock.selection(previous.selectedDate, previous.minute.toLocalDate(), day)
-                _uiState.update { it.copy(minute = minute) }
+                _uiState.update { it.copy(minute = minute).withRecommendation() }
                 if (selected != previous.selectedDate) {
                     targetDeepLinkSlotId = null
                     onDateSelected(selected)
-                } else if (previous.slots.isNotEmpty()) {
-                    calculateRecommendation(previous.slots)
                 }
             }
         }
@@ -191,7 +189,7 @@ class HomeViewModel(
                         calendar = settings,
                         pricing = settings.pricing,
                         maintenanceMessage = if (settings.isClosed(currentState.selectedDate)) "The turf is closed on this day." else if (isMaintenance) settings.maintenanceMessage else null
-                    )
+                    ).withRecommendation()
                 }
                 if (changed) fetchSlotsForDate(selected)
             }
@@ -253,8 +251,7 @@ class HomeViewModel(
                 if (_uiState.value.selectedDate != date) return@collect
                 result.fold(
                     onSuccess = { slots ->
-                        _uiState.update { it.copy(slots = slots, isLoading = false) }
-                        calculateRecommendation(slots)
+                        _uiState.update { it.copy(slots = slots, isLoading = false).withRecommendation() }
                         checkDeepLinkSlot(slots)
                     },
                     onFailure = { e ->
@@ -265,44 +262,29 @@ class HomeViewModel(
         }
     }
 
-    private fun calculateRecommendation(slots: List<Slot>) {
-        val prefs = preferences
-        if (prefs == null || _uiState.value.selectedDate.toString() in prefs.dates) {
-            _uiState.update { it.copy(recommendedSlot = null, recommendationReason = null) }
-            return
-        }
-        val availableSlots = slots.filter { !it.isBooked && !it.isPast() }.sortedBy { it.startTime }
-        if (availableSlots.isEmpty()) {
-            _uiState.update { it.copy(recommendedSlot = null, recommendationReason = null) }
-            return
-        }
-        
-        val favTime = prefs.time
-        val isFavDay = _uiState.value.selectedDate.dayOfWeek.name == prefs.day
-        val favPeriod = prefs.period
+    private fun HomeUiState.withRecommendation(): HomeUiState {
+        val cleared = copy(recommendedSlot = null, recommendationReason = null)
+        val prefs = preferences ?: return cleared
+        if (isMaintenanceActive || selectedDate in prefs.dates) return cleared
+        val available = slots.filter { !it.isBooked && !it.isPast(minute) }
+        if (available.size < 2) return cleared
 
-        // Priority 1: Exact favorite time match
-        if (favTime != null) {
-            val matchingSlot = availableSlots.find { it.startTime == favTime }
-            if (matchingSlot != null) {
-                val reason = if (isFavDay) "Your usual start time on your most booked day." else "Matches your most booked start time."
-                _uiState.update { it.copy(recommendedSlot = matchingSlot, recommendationReason = reason) }
-                return
-            }
+        // Require a repeated exact start time. Never use slot order to break a tie.
+        fun favourite(counts: Map<String, Int>): Slot? {
+            val matches = available.filter { (counts[it.startTime] ?: 0) >= 2 }
+            val best = matches.maxOfOrNull { counts.getValue(it.startTime) } ?: return null
+            return matches.singleOrNull { counts[it.startTime] == best }
         }
-        
-        // Priority 2: Preferred period match
-        val periodSlots = availableSlots.filter { period(it.startTime) == favPeriod }
-        if (periodSlots.isNotEmpty()) {
-            val matchingSlot = periodSlots.first()
-            val reason = "The first opening in your usual ${favPeriod.lowercase()} window."
-            _uiState.update { it.copy(recommendedSlot = matchingSlot, recommendationReason = reason) }
-            return
+        val dayCounts = prefs.byDay[selectedDate.dayOfWeek].orEmpty()
+        val dayMatch = favourite(dayCounts)
+        val match = dayMatch ?: favourite(prefs.byTime) ?: return cleared
+        val reason = if (dayMatch != null) {
+            val day = selectedDate.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.ENGLISH)
+            "You’ve booked this time on ${dayCounts.getValue(match.startTime)} ${day}s."
+        } else {
+            "You’ve booked this time on ${prefs.byTime.getValue(match.startTime)} different days."
         }
-        
-        // Priority 3: Fallback (Earliest available)
-        val recommended = availableSlots.first()
-        _uiState.update { it.copy(recommendedSlot = recommended, recommendationReason = "First opening on your selected date.") }
+        return copy(recommendedSlot = match, recommendationReason = reason)
     }
 
     fun bookSlot(slot: Slot, players: List<Player>, guests: List<Guest>, totalAmount: Double) {
