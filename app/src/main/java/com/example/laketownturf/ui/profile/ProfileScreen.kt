@@ -339,14 +339,7 @@ fun ProfileScreen(
 
             Spacer(modifier = Modifier.height(32.dp))
 
-            // Gamification & Stats
             val stats = uiState.stats
-            
-            if (!uiState.loadingStats && !uiState.statsFailed) {
-                StreakCard(stats, Modifier.clickable { onNavigateToAnalytics() })
-                Spacer(modifier = Modifier.height(16.dp))
-            }
-
             // Analytics Section
             Card(
                 modifier = Modifier.fillMaxWidth().clickable(
