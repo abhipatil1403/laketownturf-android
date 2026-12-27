@@ -12,9 +12,9 @@ import java.net.URL
 object ApiClient {
     private const val BASE_URL = "https://lake-town-turf-admin.netlify.app/.netlify/functions"
 
-    suspend fun createCashfreeOrder(slotId: String, amount: Double, players: List<com.example.laketownturf.data.model.Player>, guests: List<com.example.laketownturf.data.model.Guest>): CashfreeOrder? = withContext(Dispatchers.IO) {
+    suspend fun createCashfreeOrder(slotId: String, amount: Double, players: List<com.example.laketownturf.data.model.Player>, guests: List<com.example.laketownturf.data.model.Guest>): CashfreeOrder = withContext(Dispatchers.IO) {
         try {
-            val token = FirebaseAuth.getInstance().currentUser?.getIdToken(false)?.await()?.token ?: return@withContext null
+            val token = FirebaseAuth.getInstance().currentUser?.getIdToken(false)?.await()?.token ?: error("Sign in again to continue.")
             val connection = (URL("$BASE_URL/create-cashfree-order").openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
                 setRequestProperty("Content-Type", "application/json")
@@ -30,10 +30,27 @@ object ApiClient {
                 put("guests", org.json.JSONArray().also { array -> guests.forEach { array.put(JSONObject().put("name", it.name).put("fee", it.fee)) } })
             }
             connection.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
-            if (connection.responseCode != HttpURLConnection.HTTP_OK) return@withContext null
+            val status = connection.responseCode
+            if (status != HttpURLConnection.HTTP_OK) {
+                val message = runCatching {
+                    connection.errorStream?.bufferedReader()?.use { JSONObject(it.readText()).optString("error") }
+                }.getOrNull()
+                error(when {
+                    status == 401 -> "Please sign in again."
+                    status == 403 -> "An active player account is required."
+                    status in listOf(400,404,409,422) && !message.isNullOrBlank() -> message.take(180)
+                    else -> "Checkout service unavailable (HTTP $status). Try again shortly."
+                })
+            }
             val response = connection.inputStream.bufferedReader().use { it.readText() }
             JSONObject(response).let { CashfreeOrder(it.getString("order_id"), it.getString("payment_session_id")) }
-        } catch (_: Exception) { null }
+        } catch (_: java.net.SocketTimeoutException) {
+            error("Checkout timed out. Check My Bookings before retrying.")
+        } catch (_: java.io.IOException) {
+            error("Could not reach checkout. Check your internet connection.")
+        } catch (_: org.json.JSONException) {
+            error("The payment service returned an incomplete response.")
+        }
     }
 
     suspend fun verifyCashfreePayment(orderId: String): CashfreeVerification? = withContext(Dispatchers.IO) {

@@ -332,7 +332,7 @@ class HomeViewModel(
                 }
                 val order = ApiClient.createCashfreeOrder(slot.slotId, totalAmount, players, guests)
                 
-                if (order != null && !slot.isPast() && !_uiState.value.isMaintenanceActive) {
+                if (!slot.isPast() && !_uiState.value.isMaintenanceActive) {
                     _uiState.update { it.copy(
                         pendingPaymentOrder = PaymentOrderInfo(
                             orderId = order.orderId,
@@ -340,7 +340,7 @@ class HomeViewModel(
                         )
                     ) }
                 } else {
-                    _uiState.update { it.copy(isBooking = false, paymentError = "Could not start Cashfree checkout. Check the Cashfree test keys and your profile phone number.") }
+                    _uiState.update { it.copy(isBooking = false, paymentError = "This slot is no longer available. Please refresh.") }
                     pendingBooking = null
                     bookingRepository.releaseSlotLock(slot.slotId, uid)
                 }
