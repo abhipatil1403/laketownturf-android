@@ -342,29 +342,11 @@ fun ProfileScreen(
             // Gamification & Stats
             val stats = uiState.stats
             
-            // Streak
-            if (stats.currentStreak > 0) {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.1f)),
-                    shape = RoundedCornerShape(24.dp),
-                    elevation = CardDefaults.cardElevation(0.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text("🔥", style = MaterialTheme.typography.headlineMedium)
-                        Spacer(modifier = Modifier.width(16.dp))
-                        Column {
-                            Text("${stats.currentStreak} Week Playing Streak", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.secondary)
-                            Text("Keep it up! Book a match this week.", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
-                        }
-                    }
-                }
+            if (!uiState.loadingStats && !uiState.statsFailed) {
+                StreakCard(stats, Modifier.clickable { onNavigateToAnalytics() })
                 Spacer(modifier = Modifier.height(16.dp))
             }
-            
+
             // Analytics Section
             Card(
                 modifier = Modifier.fillMaxWidth().clickable(

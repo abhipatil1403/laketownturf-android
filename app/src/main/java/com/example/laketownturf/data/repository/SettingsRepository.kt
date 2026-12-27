@@ -35,6 +35,7 @@ data class DateSchedule(
 )
 
 data class AppSettings(
+    val streakDays: Map<String, Boolean> = emptyMap(),
     val dateOverrides: Map<String, DateSchedule> = emptyMap(),
     val schedule: WeeklySchedule = WeeklySchedule(),
     val closedDays: List<Long> = listOf(1L),

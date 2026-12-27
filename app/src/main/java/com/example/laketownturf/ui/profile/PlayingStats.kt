@@ -4,6 +4,7 @@ import com.example.laketownturf.data.model.Booking
 import com.example.laketownturf.data.model.BookingStatus
 import com.example.laketownturf.data.model.PaymentStatus
 import com.example.laketownturf.utils.TimeUtils
+import com.example.laketownturf.data.repository.AppSettings
 import java.time.*
 import java.time.format.TextStyle
 import java.time.temporal.TemporalAdjusters
@@ -25,10 +26,14 @@ data class PeriodStats(
     }
 }
 
+enum class WeekState { PLAYED, PROTECTED, MISSED, CURRENT }
+data class StreakWeek(val start: LocalDate, val state: WeekState)
+
 data class UserStats(
     val lifetime: PeriodStats, val months: Map<YearMonth, PeriodStats>,
     val currentStreak: Int, val badges: List<Achievement>,
-    val today: LocalDate, val daily: Map<LocalDate, PeriodStats>
+    val today: LocalDate, val daily: Map<LocalDate, PeriodStats>,
+    val recentWeeks: List<StreakWeek>, val bestStreak: Int
 ) {
     val totalMatches get() = lifetime.matches
     val unlockedBadges get() = badges.filter { it.unlocked }
@@ -44,7 +49,7 @@ private fun List<Session>.summary(): PeriodStats {
         time?.let { TimeUtils.formatTime12hr(it.toString()) } ?: "—")
 }
 
-fun playingStats(bookings: List<Booking>, now: LocalDateTime = LocalDateTime.now(ZoneId.of("Asia/Kolkata"))): UserStats {
+fun playingStats(bookings: List<Booking>, now: LocalDateTime = LocalDateTime.now(ZoneId.of("Asia/Kolkata")), settings: AppSettings = AppSettings()): UserStats {
     val sessions = bookings.mapNotNull { b ->
         if (b.status != BookingStatus.CONFIRMED && b.status != BookingStatus.COMPLETED) return@mapNotNull null
         val date = runCatching { LocalDate.parse(b.date) }.getOrNull() ?: return@mapNotNull null
@@ -64,12 +69,39 @@ fun playingStats(bookings: List<Booking>, now: LocalDateTime = LocalDateTime.now
     }
     val monday = TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)
     val weeks = sessions.map { it.date.with(monday) }.toSet()
-    var cursor = now.toLocalDate().with(monday)
-    if (cursor !in weeks) cursor = cursor.minusWeeks(1)
+    val current = now.toLocalDate().with(monday)
+    val officeWeeks = bookings.filter { it.status == BookingStatus.CANCELLED && it.cancelledByOffice }
+        .mapNotNull { runCatching { LocalDate.parse(it.date).with(monday) }.getOrNull() }.toSet()
+    fun playable(day: LocalDate): Boolean {
+        val key = day.toString()
+        val today = now.toLocalDate()
+        val observed = settings.streakDays[key]
+        if (day < today && observed != null) return observed
+        if (day == today && observed == true) return true
+        // An undated pause must not rewrite the entire playing history.
+        if (day < current && key !in settings.dateOverrides) {
+            if (settings.maintenanceStartDate.isBlank() || settings.maintenanceEndDate.isBlank() ||
+                !settings.isMaintenanceActiveForDate(day)) return true
+        }
+        return !settings.isClosed(day) && !settings.isMaintenanceActiveForDate(day)
+    }
     var streak = 0
-    while (cursor in weeks) {
-        streak++
-        cursor = cursor.minusWeeks(1)
+    var best = 0
+    val recent = mutableListOf<StreakWeek>()
+    val from = minOf(weeks.minOrNull() ?: current, current.minusWeeks(5))
+    var cursor = from
+    while (cursor <= current) {
+        val state = when {
+            cursor in weeks -> WeekState.PLAYED
+            cursor in officeWeeks || (0L..6L).none { playable(cursor.plusDays(it)) } -> WeekState.PROTECTED
+            cursor == current -> WeekState.CURRENT
+            else -> WeekState.MISSED
+        }
+        if (state == WeekState.PLAYED) streak++
+        if (state == WeekState.MISSED) streak = 0
+        best = maxOf(best, streak)
+        if (cursor >= current.minusWeeks(5)) recent.add(StreakWeek(cursor, state))
+        cursor = cursor.plusWeeks(1)
     }
     val approved = bookings.count { it.status == BookingStatus.CONFIRMED || it.status == BookingStatus.COMPLETED }
     val milestones = listOf(5 to "High Five", 10 to "Perfect Ten", 25 to "Quarter Century",
@@ -84,5 +116,5 @@ fun playingStats(bookings: List<Booking>, now: LocalDateTime = LocalDateTime.now
         Achievement("night_owl", "Night Owl", "Play 10 from 6 pm", sessions.count { it.start.hour >= 18 }, 10),
         Achievement("team_captain", "Team Captain", "Bring 10 guests", all.guests, 10),
         Achievement("regular_player", "Regular Player", "Play 50 matches", all.matches, 50)
-    ) + bookingBadges, now.toLocalDate(), sessions.groupBy { it.date }.mapValues { it.value.summary() })
+    ) + bookingBadges, now.toLocalDate(), sessions.groupBy { it.date }.mapValues { it.value.summary() }, recent, best)
 }

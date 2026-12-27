@@ -57,6 +57,7 @@ fun AnalyticsScreen(onNavigateBack: () -> Unit, viewModel: ProfileViewModel = vi
                 Text(if (state.statsFailed) "Couldn’t load your bookings. Reopen activity to retry." else "Loading activity…")
                 return@Column
             }
+            StreakCard(stats)
             ActivityChart(stats)
             Text("All time", style = MaterialTheme.typography.titleLarge)
             Surface(shape = MaterialTheme.shapes.large, color = cs.surface) {
@@ -66,12 +67,6 @@ fun AnalyticsScreen(onNavigateBack: () -> Unit, viewModel: ProfileViewModel = vi
                     Metrics("Guests" to life.guests.toString(), "Spent" to money(life.spent))
                     HorizontalDivider(color = cs.outlineVariant)
                     Metrics("Favourite day" to life.day, "Usual start" to life.time)
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.LocalFireDepartment, null, tint = cs.secondary)
-                        Spacer(Modifier.width(6.dp))
-                        Text(if (stats.currentStreak == 0) "Play this week to start a streak"
-                            else "${stats.currentStreak}-week streak", style = MaterialTheme.typography.titleSmall)
-                    }
                 }
             }
             Text("Matches count once a confirmed slot ends. Attendance isn’t tracked.",

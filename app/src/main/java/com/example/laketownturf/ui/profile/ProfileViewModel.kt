@@ -53,9 +53,10 @@ class ProfileViewModel(
         
         viewModelScope.launch {
             // Recompute when a slot finishes or the date changes, without re-reading Firestore.
-            combine(bookingRepository.getUserBookingsFlow(uid), TurfClock.minutes) { result, minute ->
+            combine(bookingRepository.getUserBookingsFlow(uid), TurfClock.minutes,
+                com.example.laketownturf.data.repository.SettingsRepository().observeSettings()) { result, minute, settings ->
                 withContext(Dispatchers.Default) {
-                    result.map { bookings -> playingStats(bookings, minute) }
+                    result.map { bookings -> playingStats(bookings, minute, settings) }
                 }
             }.collect { result ->
                 result.onSuccess { stats ->

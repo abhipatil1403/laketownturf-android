@@ -17,6 +17,7 @@ data class Booking(
     val guests: List<Guest> = emptyList(),
     
     // Cancellation
+    val cancelledByOffice: Boolean = false,
     val cancellationReason: String? = null,
     
     // Payment Details
