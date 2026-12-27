@@ -1,5 +1,7 @@
 package com.example.laketownturf.ui.profile
 
+import androidx.compose.ui.res.stringResource as appString
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -370,7 +372,7 @@ fun ProfileScreen(
                     Spacer(modifier = Modifier.width(16.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "My Analytics",
+                            text = appString(com.example.laketownturf.R.string.my_activity),
                             style = MaterialTheme.typography.bodyLarge,
                             fontWeight = FontWeight.Bold,
                             color = cs.onSurface
@@ -383,7 +385,7 @@ fun ProfileScreen(
                     }
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                        contentDescription = "View Analytics",
+                        contentDescription = null,
                         tint = cs.onSurfaceVariant
                     )
                 }

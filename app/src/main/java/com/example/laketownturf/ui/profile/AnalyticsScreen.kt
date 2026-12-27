@@ -1,5 +1,7 @@
 package com.example.laketownturf.ui.profile
 
+import androidx.compose.ui.res.stringResource as appString
+
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.draw.clip
@@ -47,7 +49,7 @@ fun AnalyticsScreen(onNavigateBack: () -> Unit, viewModel: ProfileViewModel = vi
     val stats = state.stats
     val cs = MaterialTheme.colorScheme
     Scaffold(topBar = {
-        TopAppBar(title = { Text("My activity", fontWeight = FontWeight.Bold) },
+        TopAppBar(title = { Text(appString(com.example.laketownturf.R.string.my_activity), fontWeight = FontWeight.Bold) },
             navigationIcon = { IconButton(onNavigateBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
             colors = TopAppBarDefaults.topAppBarColors(containerColor = cs.background))
     }) { padding ->
