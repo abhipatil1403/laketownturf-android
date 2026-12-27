@@ -14,8 +14,8 @@ android {
         applicationId = "com.example.laketownturf"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.0.1"
     }
 
     buildTypes {
@@ -42,9 +42,6 @@ android {
     }
 }
 
-configurations.configureEach {
-    resolutionStrategy.force("androidx.browser:browser:1.8.0")
-}
 
 kotlin {
     jvmToolchain(17)
@@ -60,6 +57,7 @@ dependencies {
   implementation(libs.androidx.core.splashscreen)
   implementation(libs.androidx.lifecycle.runtime.ktx)
   implementation(libs.androidx.activity.compose)
+  implementation("androidx.fragment:fragment:1.5.7")
 
   // Arch Components
   implementation(libs.androidx.lifecycle.runtime.compose)
