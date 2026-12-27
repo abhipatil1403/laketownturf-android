@@ -180,15 +180,18 @@ class HomeViewModel(
     private fun observeSettings() {
         viewModelScope.launch {
             settingsRepository.observeSettings().collect { settings ->
+                val selected = _uiState.value.selectedDate
+                val changed = currentSettings?.isClosed(selected) != settings.isClosed(selected)
                 currentSettings = settings
                 _uiState.update { currentState ->
                     val isMaintenance = settings.isMaintenanceActiveForDate(currentState.selectedDate)
                     currentState.copy(
-                        isMaintenanceActive = isMaintenance,
+                        isMaintenanceActive = isMaintenance || settings.isClosed(currentState.selectedDate),
                         pricing = settings.pricing,
-                        maintenanceMessage = if (isMaintenance) settings.maintenanceMessage else null
+                        maintenanceMessage = if (settings.isClosed(currentState.selectedDate)) "The turf is closed on this day." else if (isMaintenance) settings.maintenanceMessage else null
                     )
                 }
+                if (changed) fetchSlotsForDate(selected)
             }
         }
         
@@ -220,14 +223,14 @@ class HomeViewModel(
         if (date == _uiState.value.selectedDate && fetchJob?.isActive == true) return
         val settings = currentSettings
         val isMaintenance = settings?.isMaintenanceActiveForDate(date) ?: false
-        val msg = if (isMaintenance) settings.maintenanceMessage else null
+        val msg = if (settings?.isClosed(date) == true) "The turf is closed on this day." else if (isMaintenance) settings.maintenanceMessage else null
         
         _uiState.update { 
             it.copy(
                 selectedDate = date, 
                 isLoading = true, 
                 error = null,
-                isMaintenanceActive = isMaintenance,
+                isMaintenanceActive = isMaintenance || settings?.isClosed(date) == true,
                 maintenanceMessage = msg
             ) 
         }
@@ -239,6 +242,10 @@ class HomeViewModel(
         fetchJob?.cancel()
         _uiState.update { it.copy(isLoading = true, slots = emptyList(), selectedDate = date, error = null, recommendedSlot = null, recommendationReason = null) }
 
+        if (currentSettings == null || currentSettings?.isClosed(date) == true) {
+            _uiState.update { it.copy(isLoading = currentSettings == null) }
+            return
+        }
         fetchJob = viewModelScope.launch {
             bookingRepository.getSlotsForDateFlow(dateStr).collect { result ->
                 if (_uiState.value.selectedDate != date) return@collect

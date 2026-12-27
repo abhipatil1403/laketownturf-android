@@ -29,10 +29,8 @@ class BookingRepository {
             // 1. Generate Virtual Slots
             val virtualSlots = mutableListOf<Slot>()
             
-            if (dayOfWeek == 1) {
-                // Monday: Closed (No slots)
-            } else if (dayOfWeek in 2..5) {
-                // Tuesday - Friday: 7-8 PM, 200 rs
+            if (dayOfWeek in 1..5) {
+                // Weekly closures are applied from live settings in HomeViewModel.
                 virtualSlots.add(Slot(slotId = "$dateStr-19:00", date = dateStr, startTime = "19:00", endTime = "20:00", price = 200.0))
             } else {
                 // Saturday & Sunday: Morning 7-11 AM, Evening 4-8 PM, 300 rs

@@ -15,11 +15,11 @@ data class Pricing(
         val base = BigDecimal.valueOf(price).setScale(2, RoundingMode.HALF_UP)
         val passes = BigDecimal.valueOf(guestPass).multiply(guests.toBigDecimal())
         val subtotal = base + passes
-        val fee = subtotal.multiply(BigDecimal.valueOf(gatewayPercent)).movePointLeft(2)
-        val tax = fee.multiply(BigDecimal.valueOf(gstPercent)).movePointLeft(2)
-        val charge = (fee + tax).setScale(2, RoundingMode.HALF_UP)
-        val displayedFee = fee.setScale(2, RoundingMode.HALF_UP)
-        return Quote(passes.toDouble(), displayedFee.toDouble(), (charge - displayedFee).toDouble(), (subtotal + charge).toDouble())
+        val gateway = BigDecimal.valueOf(gatewayPercent).movePointLeft(2)
+        val netFraction = BigDecimal.ONE - gateway.multiply(BigDecimal.ONE + BigDecimal.valueOf(gstPercent).movePointLeft(2))
+        val total = subtotal.divide(netFraction, 2, RoundingMode.HALF_UP)
+        val fee = total.multiply(gateway).setScale(2, RoundingMode.HALF_UP)
+        return Quote(passes.toDouble(), fee.toDouble(), (total - subtotal - fee).toDouble(), total.toDouble())
     }
 }
 

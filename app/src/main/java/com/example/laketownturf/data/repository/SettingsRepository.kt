@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.callbackFlow
 import java.time.LocalDate
 
 data class AppSettings(
+    val closedDays: List<Long> = listOf(1L),
     val pricing: com.example.laketownturf.data.model.Pricing = com.example.laketownturf.data.model.Pricing(),
     val maintenanceMode: Boolean = false,
     val maintenanceMessage: String = "",
@@ -15,6 +16,8 @@ data class AppSettings(
     val officePhone: String = "",
     val officeEmail: String = ""
 ) {
+    fun isClosed(date: LocalDate) = (date.dayOfWeek.value % 7).toLong() in closedDays
+
     fun isMaintenanceActiveForDate(date: LocalDate): Boolean {
         if (!maintenanceMode) return false
         
@@ -51,7 +54,12 @@ class SettingsRepository(
                 
                 if (snapshot != null && snapshot.exists()) {
                     val settings = snapshot.toObject(AppSettings::class.java) ?: AppSettings()
-                    trySend(settings)
+                    val rates = settings.pricing
+                    if (rates.gatewayPercent * (100 + rates.gstPercent) >= 10000) {
+                        trySend(settings.copy(pricing = com.example.laketownturf.data.model.Pricing(),
+                            maintenanceMode = true, maintenanceStartDate = "", maintenanceEndDate = "",
+                            maintenanceMessage = "Pricing is unavailable. Please contact the office."))
+                    } else trySend(settings)
                 } else {
                     trySend(AppSettings())
                 }
