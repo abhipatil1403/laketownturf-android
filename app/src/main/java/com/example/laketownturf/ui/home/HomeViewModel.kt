@@ -37,6 +37,7 @@ data class PendingBooking(
 )
 
 data class HomeUiState(
+    val pricing: com.example.laketownturf.data.model.Pricing = com.example.laketownturf.data.model.Pricing(),
     val minute: java.time.LocalDateTime = TurfClock.minutes.value,
     val selectedDate: LocalDate = minute.toLocalDate(),
     val slots: List<Slot> = emptyList(),
@@ -184,6 +185,7 @@ class HomeViewModel(
                     val isMaintenance = settings.isMaintenanceActiveForDate(currentState.selectedDate)
                     currentState.copy(
                         isMaintenanceActive = isMaintenance,
+                        pricing = settings.pricing,
                         maintenanceMessage = if (isMaintenance) settings.maintenanceMessage else null
                     )
                 }

@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.callbackFlow
 import java.time.LocalDate
 
 data class AppSettings(
+    val pricing: com.example.laketownturf.data.model.Pricing = com.example.laketownturf.data.model.Pricing(),
     val maintenanceMode: Boolean = false,
     val maintenanceMessage: String = "",
     val maintenanceStartDate: String = "",

@@ -46,6 +46,9 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.laketownturf.data.model.Guest
+import com.example.laketownturf.data.model.Pricing
+import com.example.laketownturf.data.model.money
+import com.example.laketownturf.data.model.percent
 import com.example.laketownturf.data.model.Player
 import com.example.laketownturf.data.model.Slot
 import com.example.laketownturf.theme.*
@@ -285,6 +288,7 @@ fun HomeScreen(
                     else -> {
                         items(ordered, key = { it.slotId }) { slot ->
                             SlotCard(
+                                pricing = uiState.pricing,
                                 slot = slot,
                                 isPast = remember(slot.date, slot.startTime, minute) { slot.isPast(minute) },
                                 recommendation = uiState.recommendationReason.takeIf { slot.slotId == pick?.slotId },
@@ -304,6 +308,7 @@ fun HomeScreen(
     if (selectedSlotToBook != null) {
         BookingDetailsSheet(
             slot = selectedSlotToBook!!,
+            pricing = uiState.pricing,
             isBooking = uiState.isBooking,
             savedPlayers = uiState.savedPlayers,
             allActiveUsers = uiState.allActiveUsers,
@@ -321,6 +326,7 @@ fun HomeScreen(
 @Composable
 fun BookingDetailsSheet(
     slot: Slot,
+    pricing: Pricing,
     isBooking: Boolean,
     savedPlayers: List<Player>,
     allActiveUsers: List<Player>,
@@ -333,13 +339,14 @@ fun BookingDetailsSheet(
     
     var players by remember { mutableStateOf(pendingRebook?.players?.ifEmpty { listOf(Player("", "")) } ?: listOf(Player("", ""))) }
     var guests by remember { mutableStateOf(pendingRebook?.guests ?: listOf<Guest>()) }
-    var policyAgreed by remember { mutableStateOf(false) }
+    var policyAgreed by remember(pricing) { mutableStateOf(false) }
     var showSavedPlayersModal by remember { mutableStateOf(false) }
     var playerPendingRemoval by remember { mutableStateOf<Player?>(null) }
-    val guestFee = 100.0
+    val guestFee = pricing.guestPass
     val cs = MaterialTheme.colorScheme
     
-    val totalAmount = slot.price + (guests.size * guestFee)
+    val quote = pricing.quote(slot.price, guests.size)
+    val totalAmount = quote.total
 
     if (showSavedPlayersModal) {
         SavedPlayersModal(
@@ -586,7 +593,7 @@ fun BookingDetailsSheet(
             Spacer(modifier = Modifier.height(16.dp))
 
             // Guests Section
-            Text("Guest Passes (₹100 each)", color = cs.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
+            Text("Guest Passes (${guestFee.money()} each)", color = cs.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
             Spacer(modifier = Modifier.height(8.dp))
             
             guests.forEachIndexed { index, guest ->
@@ -619,7 +626,8 @@ fun BookingDetailsSheet(
             }
 
             TextButton(
-                onClick = { guests = guests + Guest("", 100.0) },
+                onClick = { guests = guests + Guest("", guestFee) },
+                enabled = guests.size < 10 && !isBooking,
                 colors = ButtonDefaults.textButtonColors(contentColor = cs.primary)
             ) {
                 Icon(Icons.Default.Add, contentDescription = null)
@@ -629,13 +637,28 @@ fun BookingDetailsSheet(
 
             Spacer(modifier = Modifier.height(24.dp))
             
+            val lines = buildList {
+                add("Slot" to slot.price)
+                if (guests.isNotEmpty()) add("Guest passes × ${guests.size}" to quote.passes)
+                if (pricing.gatewayPercent > 0) {
+                    add("Gateway fee (${pricing.gatewayPercent.percent()})" to quote.fee)
+                    add("GST on fee (${pricing.gstPercent.percent()})" to quote.tax)
+                }
+            }
+            lines.forEach { (label, value) ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
+                    Text(label, Modifier.weight(1f), color = cs.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+                    Text(value.money(), color = cs.onSurface, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+            HorizontalDivider(Modifier.padding(vertical = 10.dp))
             // Total Row
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text("Total Amount", color = cs.onSurfaceVariant, style = MaterialTheme.typography.titleMedium)
-                Text("₹${totalAmount.toInt()}", color = cs.primary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                Text(totalAmount.money(), color = cs.primary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
             }
             
             Row(
@@ -666,7 +689,7 @@ fun BookingDetailsSheet(
                 LTTButton(
                     text = "Continue to Payment",
                     onClick = { 
-                        onConfirm(players, guests, totalAmount)
+                        onConfirm(players, guests.map { it.copy(fee = guestFee) }, totalAmount)
                     },
                     isLoading = isBooking,
                     enabled = policyAgreed && isFormValid,
@@ -714,6 +737,7 @@ fun DateSelector(
 @Composable
 fun SlotCard(
     slot: Slot,
+    pricing: Pricing,
     isPast: Boolean,
     currentUserId: String?,
     isTogglingWaitlist: Boolean = false,
@@ -767,7 +791,7 @@ fun SlotCard(
             Spacer(Modifier.height(6.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("₹${slot.price.toInt()}", style = MaterialTheme.typography.titleMedium, color = ink)
+                    Text(pricing.quote(slot.price, 0).total.money(), style = MaterialTheme.typography.titleMedium, color = ink)
                     Text(status, style = MaterialTheme.typography.labelMedium,
                         color = if (mine || !isUnavailable) accent else cs.onSurfaceVariant)
                 }
