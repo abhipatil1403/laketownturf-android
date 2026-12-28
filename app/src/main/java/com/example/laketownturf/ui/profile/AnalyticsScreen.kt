@@ -124,16 +124,23 @@ private fun ActivityChart(stats: UserStats) {
             Spacer(Modifier.height(18.dp))
             val monthName = DateTimeFormatter.ofPattern("MMM", Locale.ENGLISH)
             // Each month owns its partial weeks. A gap always separates adjacent months.
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                Modifier.fillMaxWidth().height(108.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.Top
+            ) {
                 months.forEach { month ->
                     val offset = month.atDay(1).dayOfWeek.value - 1
                     val weeks = (offset + month.lengthOfMonth() + 6) / 7
-                    Column(Modifier.weight(weeks.toFloat()), horizontalAlignment = Alignment.CenterHorizontally) {
+                    // Keep the grid geometry independent from the card width. The old weighted
+                    // columns let the cells stretch when a month had an extra partial week.
+                    val monthWidth = (weeks * 14).dp
+                    Column(Modifier.width(monthWidth), horizontalAlignment = Alignment.CenterHorizontally) {
                         repeat(7) { weekday ->
                             Row(Modifier.fillMaxWidth()) {
                                 repeat(weeks) { week ->
                                     val number = week * 7 + weekday + 1 - offset
-                                    val cell = Modifier.weight(1f).aspectRatio(1f)
+                                    val cell = Modifier.size(14.dp)
                                     if (number !in 1..month.lengthOfMonth() || month.atDay(number) > end) {
                                         Spacer(cell)
                                     } else {

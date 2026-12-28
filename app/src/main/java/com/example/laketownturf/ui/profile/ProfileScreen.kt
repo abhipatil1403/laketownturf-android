@@ -186,10 +186,12 @@ fun ProfileScreen(
                 .padding(horizontal = 16.dp, vertical = 12.dp),
         ) {
 
-            // Avatar + Name
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally,
+            // Profile identity is kept in one compact row so the avatar, membership and
+            // editable name read as one unit instead of stacking down the page.
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 // Avatar circle with subtle ring
                 Box(
@@ -238,35 +240,31 @@ fun ProfileScreen(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(16.dp))
-
-                // User type badge (moved above name for less clustering)
-                Box(
-                    modifier = Modifier
-                        .background(
-                            color = if (user.type == UserType.SOCIETY)
-                                cs.primary.copy(alpha = 0.15f) else MaterialTheme.colorScheme.secondary.copy(alpha = 0.15f),
-                            shape = RoundedCornerShape(20.dp),
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box(
+                        modifier = Modifier
+                            .background(
+                                color = if (user.type == UserType.SOCIETY)
+                                    cs.primary.copy(alpha = 0.15f) else cs.secondary.copy(alpha = 0.15f),
+                                shape = RoundedCornerShape(20.dp),
+                            )
+                            .padding(horizontal = 12.dp, vertical = 5.dp),
+                    ) {
+                        Text(
+                            text = if (user.type == UserType.SOCIETY) "Society Member" else "Guest",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = if (user.type == UserType.SOCIETY) cs.primary else cs.secondary,
                         )
-                        .padding(horizontal = 14.dp, vertical = 6.dp),
-                ) {
-                    Text(
-                        text = if (user.type == UserType.SOCIETY) "Society Member" else "Guest",
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = if (user.type == UserType.SOCIETY) cs.primary else MaterialTheme.colorScheme.secondary,
-                    )
-                }
-                
-                Spacer(modifier = Modifier.height(12.dp))
+                    }
 
-                if (uiState.isEditing) {
+                    if (uiState.isEditing) {
                     // Edit name inline
-                    Card(
+                        Card(
                         colors = CardDefaults.cardColors(containerColor = cs.surfaceVariant),
                         shape = RoundedCornerShape(16.dp),
                         modifier = Modifier.fillMaxWidth(0.9f)
-                    ) {
+                        ) {
                         Column(
                             modifier = Modifier.padding(16.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
@@ -309,15 +307,10 @@ fun ProfileScreen(
                             }
                         }
                     }
-                } else {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center
-                    ) {
-                        Spacer(Modifier.width(48.dp))
+                    } else {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            modifier = Modifier.weight(1f, fill = false),
-                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                            modifier = Modifier.weight(1f),
                             maxLines = 2,
                             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                             text = user.name,
@@ -337,6 +330,7 @@ fun ProfileScreen(
                         }
                     }
                 }
+            }
             }
 
             Spacer(modifier = Modifier.height(32.dp))
@@ -359,13 +353,13 @@ fun ProfileScreen(
                     Box(
                         modifier = Modifier
                             .size(48.dp)
-                            .background(cs.onSurfaceVariant.copy(alpha = 0.1f), CircleShape),
+                            .background(cs.primary.copy(alpha = 0.10f), CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.Analytics,
                             contentDescription = null,
-                            tint = cs.onSurfaceVariant,
+                            tint = cs.primary,
                             modifier = Modifier.size(24.dp)
                         )
                     }
@@ -410,13 +404,13 @@ fun ProfileScreen(
                     Box(
                         modifier = Modifier
                             .size(48.dp)
-                            .background(cs.onSurfaceVariant.copy(alpha = 0.1f), CircleShape),
+                            .background(cs.primary.copy(alpha = 0.10f), CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.Group,
                             contentDescription = null,
-                            tint = cs.onSurfaceVariant,
+                            tint = cs.primary,
                             modifier = Modifier.size(24.dp)
                         )
                     }
@@ -536,13 +530,13 @@ fun ProfileScreen(
                     Box(
                         modifier = Modifier
                             .size(48.dp)
-                            .background(cs.onSurfaceVariant.copy(alpha = 0.1f), CircleShape),
+                            .background(cs.primary.copy(alpha = 0.10f), CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = if (isDarkMode) Icons.Outlined.DarkMode else Icons.Outlined.LightMode,
                             contentDescription = null,
-                            tint = cs.onSurfaceVariant,
+                            tint = cs.primary,
                             modifier = Modifier.size(24.dp),
                         )
                     }
