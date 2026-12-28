@@ -3,9 +3,9 @@ package com.example.laketownturf.ui.bookings
 import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -17,6 +17,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -58,6 +59,7 @@ fun BookingsScreen(
     Scaffold(snackbarHost = { SnackbarHost(snackbarHostState) }, containerColor = cs.background,
         contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0)) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp, vertical = 12.dp)) {
+            var selectedFilter by rememberSaveable { mutableStateOf("Upcoming") }
             when {
                 uiState.isLoading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = cs.primary) }
                 uiState.bookings.isEmpty() -> EmptyBookingsState()
@@ -65,17 +67,34 @@ fun BookingsScreen(
                     val ordered = remember(uiState.bookings) { uiState.bookings.sortedWith(compareBy<Booking> {
                         runCatching { LocalDate.parse(it.date).atTime(LocalTime.parse(it.startTime)) }.getOrDefault(LocalDateTime.MAX)
                     }.thenBy { it.timestamp }) }
+                    val completed = ordered.filter { booking ->
+                        booking.status == BookingStatus.COMPLETED ||
+                            (booking.status == BookingStatus.CONFIRMED && runCatching {
+                                LocalDate.parse(booking.date).atTime(LocalTime.parse(booking.endTime)) < TurfClock.now()
+                            }.getOrDefault(false))
+                    }
+                    val cancelled = ordered.filter { it.status == BookingStatus.CANCELLED }
+                    val upcoming = ordered.filterNot { it in completed || it in cancelled }
+                    val filtered = when (selectedFilter) {
+                        "Completed" -> completed
+                        "Cancelled" -> cancelled
+                        else -> upcoming
+                    }
+                    BookingFilterRow(selectedFilter) { selectedFilter = it }
                     val now = TurfClock.now()
-                    val next = ordered.firstOrNull { it.status != BookingStatus.CANCELLED && it.status != BookingStatus.COMPLETED &&
+                    val next = upcoming.firstOrNull { it.status != BookingStatus.CANCELLED && it.status != BookingStatus.COMPLETED &&
                         runCatching { LocalDate.parse(it.date).atTime(LocalTime.parse(it.startTime)) >= now }.getOrDefault(false) }
-                    val remaining = ordered.filterNot { it.bookingId == next?.bookingId }
+                    val displayed = filtered.filterNot { selectedFilter == "Upcoming" && it.bookingId == next?.bookingId }
                     LazyColumn(state = listState, contentPadding = PaddingValues(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        if (next != null) {
+                        if (selectedFilter == "Upcoming" && next != null) {
                             item(key = "next-heading") { BookingSectionHeader("Next booking") }
                             item(key = "next-${next.bookingId}") { BookingCard(next, uiState.isCancelling, true, viewModel::cancelBooking, onBookAgain) }
                         }
+                        if (displayed.isEmpty()) {
+                            item(key = "empty-filter") { Text("No ${selectedFilter.lowercase()} bookings", Modifier.fillMaxWidth().padding(24.dp), textAlign = TextAlign.Center, color = cs.onSurfaceVariant) }
+                        }
                         var previousGroup: String? = null
-                        remaining.forEach { booking ->
+                        displayed.forEach { booking ->
                             val group = bookingGroupLabel(booking, now.toLocalDate())
                             if (group != previousGroup) {
                                 item(key = "group-$group") { BookingSectionHeader(group) }
@@ -94,6 +113,27 @@ fun BookingsScreen(
 private fun BookingSectionHeader(label: String) {
     Text(label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
         color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.padding(top = 4.dp, bottom = 2.dp))
+}
+
+@Composable
+private fun BookingFilterRow(selected: String, onSelected: (String) -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    Row(
+        Modifier.fillMaxWidth().padding(bottom = 10.dp).background(cs.surface, RoundedCornerShape(18.dp)).padding(3.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        listOf("Upcoming", "Completed", "Cancelled").forEach { label ->
+            val active = label == selected
+            Box(
+                Modifier.weight(1f).height(44.dp).background(if (active) cs.primary.copy(alpha = 0.14f) else Color.Transparent, RoundedCornerShape(15.dp))
+                    .clickable { onSelected(label) },
+                contentAlignment = Alignment.Center
+            ) {
+                Text(label, style = MaterialTheme.typography.labelLarge, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                    color = if (active) cs.primary else cs.onSurfaceVariant)
+            }
+        }
+    }
 }
 
 @Composable
@@ -130,7 +170,6 @@ fun BookingCard(booking: Booking, isCancelling: Boolean, featured: Boolean = fal
                 if (parsedDate != null) BookingDateBlock(parsedDate) else Text(booking.date, Modifier.width(54.dp), style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
                 Box(Modifier.padding(horizontal = 14.dp).height(82.dp).width(1.dp).background(cs.outlineVariant.copy(alpha = 0.7f)))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Text("Lake Town Turf", style = MaterialTheme.typography.labelLarge, color = cs.onSurfaceVariant)
                     Text("${TimeUtils.formatTime12hr(booking.startTime)} – ${TimeUtils.formatTime12hr(booking.endTime)}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = cs.onSurface)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                         Icon(Icons.Outlined.Timer, null, Modifier.size(16.dp), tint = cs.onSurfaceVariant)

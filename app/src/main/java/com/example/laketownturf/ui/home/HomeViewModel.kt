@@ -240,7 +240,9 @@ class HomeViewModel(
     private fun fetchSlotsForDate(date: LocalDate) {
         val dateStr = date.format(DateTimeFormatter.ISO_LOCAL_DATE)
         fetchJob?.cancel()
-        _uiState.update { it.copy(isLoading = true, slots = emptyList(), selectedDate = date, error = null, recommendedSlot = null, recommendationReason = null) }
+        // Keep the current slot geometry while the new date loads. HomeScreen shows a
+        // small progress bar over the existing list, avoiding a full shimmer flash.
+        _uiState.update { it.copy(isLoading = true, selectedDate = date, error = null, recommendedSlot = null, recommendationReason = null) }
 
         if (currentSettings == null || currentSettings?.isClosed(date) == true) {
             _uiState.update { it.copy(isLoading = currentSettings == null) }

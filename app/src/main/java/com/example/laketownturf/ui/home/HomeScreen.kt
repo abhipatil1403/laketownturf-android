@@ -237,7 +237,7 @@ fun HomeScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 when {
-                    uiState.isLoading -> items(3) {
+                    uiState.isLoading && uiState.slots.isEmpty() -> items(3) {
                         com.example.laketownturf.ui.components.ShimmerBox(height = 84.dp)
                     }
                     uiState.isMaintenanceActive -> item {
@@ -250,6 +250,11 @@ fun HomeScreen(
                         }
                     }
                     else -> {
+                        if (uiState.isLoading) {
+                            item(key = "slots-refreshing") {
+                                LinearProgressIndicator(Modifier.fillMaxWidth(), color = cs.primary, trackColor = cs.primary.copy(alpha = 0.12f))
+                            }
+                        }
                         uiState.calendar.dateOverrides[uiState.selectedDate.toString()]?.let { special ->
                             item {
                                 Surface(shape = MaterialTheme.shapes.large, color = cs.primaryContainer) {
