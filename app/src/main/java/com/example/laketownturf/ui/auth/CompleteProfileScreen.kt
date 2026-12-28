@@ -1,34 +1,25 @@
 package com.example.laketownturf.ui.auth
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Apartment
-import androidx.compose.material.icons.outlined.Phone
-import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CheckboxDefaults
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material3.*
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -39,7 +30,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
@@ -75,182 +65,108 @@ fun CompleteProfileScreen(
         }
     }
 
+    val focus = LocalFocusManager.current
+    val phone = remember { FocusRequester() }
+    val location = remember { FocusRequester() }
+    val flat = remember { FocusRequester() }
+    val resident = uiState.type == UserType.SOCIETY
+    val editable = !uiState.isLoading
+    val type = MaterialTheme.typography
+
     Scaffold(
+        modifier = Modifier.imePadding(),
         snackbarHost = { SnackbarHost(snackbarHostState) },
         containerColor = cs.background,
     ) { padding ->
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .verticalScroll(rememberScrollState())
-                .padding(24.dp),
+            Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState())
+                .padding(16.dp),
         ) {
-            // Header
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.Start,
-            ) {
-                Text(
-                    text = "Player Details",
-                    style = MaterialTheme.typography.headlineLarge,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = cs.onBackground,
+            PlayerHeader()
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Outlined.Email, null, Modifier.size(18.dp), tint = cs.primary)
+                Text(uiState.email.ifBlank { "Signed in" }, Modifier.weight(1f).padding(start = 8.dp),
+                    style = type.bodySmall, color = cs.onSurfaceVariant,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                TextButton(onClick = onSignOut, enabled = editable) { Text("Switch account") }
+            }
+            ProfileSection("Contact details") {
+                LTTTextField(
+                    value = uiState.name, onValueChange = viewModel::onNameChange,
+                    label = "Full name", enabled = editable,
+                    leadingIcon = { Icon(Icons.Outlined.Person, null) },
+                    keyboardCapitalization = KeyboardCapitalization.Words,
+                    onImeAction = { phone.requestFocus() },
                 )
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = uiState.email,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = cs.primary,
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = "Complete your profile to request approval for bookings.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = cs.onSurfaceVariant,
+                LTTTextField(
+                    value = uiState.phone, onValueChange = viewModel::onPhoneChange,
+                    modifier = Modifier.focusRequester(phone), enabled = editable,
+                    label = "Phone number", placeholder = "9876543210",
+                    leadingIcon = { Icon(Icons.Outlined.Phone, null) },
+                    prefix = { Text("+91 ") },
+                    keyboardType = KeyboardType.Phone, error = uiState.phoneError,
+                    onImeAction = { location.requestFocus() },
                 )
             }
-
-            Spacer(Modifier.height(8.dp))
-            Text(
-                "Need to finish later? Turn on one reminder to come back to your profile.",
-                style = MaterialTheme.typography.bodySmall,
-                color = cs.onSurfaceVariant,
-            )
-            androidx.compose.material3.TextButton(onClick = onEnableReminders) {
-                Text("Turn on profile reminder")
-            }
-
-            androidx.compose.material3.TextButton(onClick = onSignOut, enabled = !uiState.isLoading) {
-                Text("Use another account")
-            }
-            Spacer(modifier = Modifier.height(12.dp))
-
-            LTTTextField(
-                value = uiState.name,
-                onValueChange = viewModel::onNameChange,
-                label = "Full name",
-                keyboardCapitalization = KeyboardCapitalization.Words,
-            )
-            Spacer(Modifier.height(16.dp))
-            LTTTextField(
-                value = uiState.phone,
-                onValueChange = viewModel::onPhoneChange,
-                label = "Phone number",
-                placeholder = "98765 43210",
-                keyboardType = KeyboardType.Phone,
-                error = uiState.phoneError,
-                prefix = {
-                    Text(
-                        text = "+91 ",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = cs.onSurface,
-                        fontWeight = FontWeight.Medium
-                    )
-                }
-            )
-
-            Spacer(modifier = Modifier.height(24.dp))
-
-            Text(
-                text = "Are you a society resident?",
-                style = MaterialTheme.typography.bodyMedium,
-                color = cs.onSurfaceVariant,
-                modifier = Modifier.padding(bottom = 12.dp)
-            )
-
-            Row(modifier = Modifier.fillMaxWidth()) {
-                // Resident Card
-                androidx.compose.material3.Surface(
-                    selected = uiState.type == UserType.SOCIETY,
-                    onClick = { viewModel.onTypeChange(UserType.SOCIETY) },
-                    shape = MaterialTheme.shapes.medium,
-                    color = if (uiState.type == UserType.SOCIETY) cs.primaryContainer else cs.surface,
-                    border = if (uiState.type == UserType.SOCIETY) androidx.compose.foundation.BorderStroke(1.dp, cs.primary) else null,
-                    modifier = Modifier.weight(1f).height(56.dp)
-                ) {
-                    androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
-                        Text(
-                            text = "Yes, resident",
-                            color = if (uiState.type == UserType.SOCIETY) cs.onPrimaryContainer else cs.onSurfaceVariant,
-                            fontWeight = if (uiState.type == UserType.SOCIETY) FontWeight.Bold else FontWeight.Normal
-                        )
+            Spacer(Modifier.height(14.dp))
+            ProfileSection("Are you a Lake Town resident?") {
+                Row(Modifier.fillMaxWidth().selectableGroup()
+                    .background(cs.surfaceVariant.copy(alpha = 0.5f), RoundedCornerShape(18.dp))
+                    .padding(4.dp)) {
+                    listOf(UserType.SOCIETY, UserType.OUTSIDER).forEach { option ->
+                        val selected = uiState.type == option
+                        val society = option == UserType.SOCIETY
+                        Surface(
+                            selected = selected, enabled = editable,
+                            onClick = {
+                                if (!selected) {
+                                    focus.clearFocus()
+                                    viewModel.onTypeChange(option)
+                                }
+                            },
+                            modifier = Modifier.weight(1f), shape = RoundedCornerShape(14.dp),
+                            color = if (selected) cs.primary else Color.Transparent,
+                            contentColor = if (selected) cs.onPrimary else cs.onSurfaceVariant,
+                        ) {
+                            Row(Modifier.heightIn(min = 48.dp).padding(horizontal = 4.dp),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                                verticalAlignment = Alignment.CenterVertically) {
+                                Icon(if (society) Icons.Outlined.Apartment else Icons.Outlined.PersonOutline,
+                                    null, Modifier.size(18.dp))
+                                Text(if (society) "Resident" else "Guest", style = type.labelLarge)
+                            }
+                        }
                     }
                 }
-                
-                Spacer(modifier = Modifier.width(16.dp))
-                
-                // Outsider Card
-                androidx.compose.material3.Surface(
-                    selected = uiState.type == UserType.OUTSIDER,
-                    onClick = { viewModel.onTypeChange(UserType.OUTSIDER) },
-                    shape = MaterialTheme.shapes.medium,
-                    color = if (uiState.type == UserType.OUTSIDER) cs.primaryContainer else cs.surface,
-                    border = if (uiState.type == UserType.OUTSIDER) androidx.compose.foundation.BorderStroke(1.dp, cs.primary) else null,
-                    modifier = Modifier.weight(1f).height(56.dp)
-                ) {
-                    androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
-                        Text(
-                            text = "No, guest",
-                            color = if (uiState.type == UserType.OUTSIDER) cs.onPrimaryContainer else cs.onSurfaceVariant,
-                            fontWeight = if (uiState.type == UserType.OUTSIDER) FontWeight.Bold else FontWeight.Normal
-                        )
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(24.dp))
-
-            AnimatedVisibility(
-                visible = uiState.type == UserType.SOCIETY,
-                enter = expandVertically(),
-                exit = shrinkVertically(),
-            ) {
-                Column {
-                    Row(modifier = Modifier.fillMaxWidth()) {
+                if (resident) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         LTTTextField(
-                            value = uiState.blockNo,
-                            onValueChange = viewModel::onBlockNoChange,
-                            label = "Block",
-                            placeholder = "e.g. D1",
+                            value = uiState.blockNo, onValueChange = viewModel::onBlockNoChange,
+                            label = "Block", placeholder = "D1", enabled = editable,
+                            modifier = Modifier.weight(1f).focusRequester(location),
                             keyboardCapitalization = KeyboardCapitalization.Characters,
-                            modifier = Modifier.weight(1f)
+                            onImeAction = { flat.requestFocus() },
                         )
-                        Spacer(modifier = Modifier.width(16.dp))
                         LTTTextField(
-                            value = uiState.flatNo,
-                            onValueChange = viewModel::onFlatNoChange,
-                            label = "Flat",
-                            placeholder = "e.g. 101",
-                            keyboardType = KeyboardType.Number,
-                            modifier = Modifier.weight(1f)
+                            value = uiState.flatNo, onValueChange = viewModel::onFlatNoChange,
+                            label = "Flat number", placeholder = "101", enabled = editable,
+                            modifier = Modifier.weight(1f).focusRequester(flat),
+                            keyboardType = KeyboardType.Number, imeAction = ImeAction.Done,
+                            onImeAction = { focus.clearFocus() },
                         )
                     }
-                    Spacer(modifier = Modifier.height(24.dp))
-                }
-            }
-
-            AnimatedVisibility(
-                visible = uiState.type == UserType.OUTSIDER,
-                enter = expandVertically(),
-                exit = shrinkVertically(),
-            ) {
-                Column {
+                } else {
                     LTTTextField(
-                        value = uiState.address,
-                        onValueChange = viewModel::onAddressChange,
-                        label = "Full address",
-                        placeholder = "Enter your complete residential address",
+                        value = uiState.address, onValueChange = viewModel::onAddressChange,
+                        label = "Full address", placeholder = "Building, street and locality",
+                        modifier = Modifier.fillMaxWidth().focusRequester(location),
                         keyboardCapitalization = KeyboardCapitalization.Words,
-                        singleLine = false,
-                        modifier = Modifier.fillMaxWidth()
+                        singleLine = false, enabled = editable, imeAction = ImeAction.Done,
+                        onImeAction = { focus.clearFocus() },
                     )
-                    Spacer(modifier = Modifier.height(24.dp))
                 }
             }
-
-            // Terms Agreement
+            Spacer(Modifier.height(12.dp))
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -258,6 +174,7 @@ fun CompleteProfileScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Checkbox(
+                    enabled = editable,
                     checked = uiState.isAgreedToTerms,
                     onCheckedChange = { viewModel.onTermsAgreementChange(it) },
                     colors = CheckboxDefaults.colors(
@@ -267,24 +184,24 @@ fun CompleteProfileScreen(
                 )
                 val annotatedString = buildAnnotatedString {
                     append("I agree to the ")
-                    
+
                     pushLink(LinkAnnotation.Url("https://lake-town-turf-admin.netlify.app/terms"))
                     withStyle(style = SpanStyle(color = cs.primary, fontWeight = FontWeight.Bold)) {
                         append("Terms of Service")
                     }
                     pop()
-                    
+
                     append(" and ")
-                    
+
                     pushLink(LinkAnnotation.Url("https://lake-town-turf-admin.netlify.app/privacy"))
                     withStyle(style = SpanStyle(color = cs.primary, fontWeight = FontWeight.Bold)) {
                         append("Privacy Policy")
                     }
                     pop()
-                    
+
                     append(".")
                 }
-                
+
                 Text(
                     text = annotatedString,
                     style = MaterialTheme.typography.bodySmall,
@@ -296,16 +213,65 @@ fun CompleteProfileScreen(
             // Submit Button
             LTTButton(
                 text = "Request approval",
-                onClick = viewModel::submitProfile,
+                onClick = {
+                    focus.clearFocus()
+                    viewModel.submitProfile()
+                },
                 isLoading = uiState.isLoading,
-                enabled = uiState.name.isNotBlank() && uiState.phone.length == 10 &&
+                enabled = editable && uiState.name.isNotBlank() && uiState.phone.length == 10 &&
                           uiState.isAgreedToTerms &&
-                          ((uiState.type == UserType.OUTSIDER && uiState.address.isNotBlank()) || 
+                          ((uiState.type == UserType.OUTSIDER && uiState.address.isNotBlank()) ||
                            (uiState.type == UserType.SOCIETY && uiState.flatNo.isNotBlank() && uiState.blockNo.isNotBlank())),
                 modifier = Modifier.fillMaxWidth(),
             )
 
-            Spacer(modifier = Modifier.height(40.dp))
+            TextButton(onClick = onEnableReminders, enabled = editable,
+                modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                Icon(Icons.Outlined.Notifications, null, Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Remind me to finish later")
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProfileSection(title: String, fields: @Composable ColumnScope.() -> Unit) {
+    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            fields()
+        }
+    }
+}
+
+@Composable
+private fun PlayerHeader() {
+    Box(Modifier.fillMaxWidth().background(
+        Brush.linearGradient(listOf(Color(0xFF005742), Color(0xFF07332D))),
+        RoundedCornerShape(24.dp)
+    )) {
+        Canvas(Modifier.align(Alignment.CenterEnd).padding(end = 16.dp).size(82.dp, 104.dp)) {
+            val ink = Color(0xFF91FFBD).copy(alpha = 0.32f)
+            val line = Stroke(1.5.dp.toPx())
+            drawRect(ink, style = line)
+            drawLine(ink, Offset(0f, center.y), Offset(size.width, center.y), line.width)
+            drawCircle(ink, size.width * .18f, style = line)
+            drawCircle(ink, 2.dp.toPx())
+            val area = Size(size.width * .54f, size.height * .17f)
+            for (y in listOf(0f, size.height - area.height)) {
+                drawRect(ink, Offset(center.x - area.width / 2, y), area, style = line)
+            }
+        }
+        Column(Modifier.padding(20.dp).heightIn(min = 112.dp),
+            verticalArrangement = Arrangement.Center) {
+            Text("Complete your profile", Modifier.padding(end = 88.dp),
+                style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold,
+                color = Color.White)
+            Spacer(Modifier.height(6.dp))
+            Text("The society office will review your details before you can book.",
+                Modifier.padding(end = 88.dp), style = MaterialTheme.typography.bodySmall,
+                color = Color(0xFFD3F6E5))
         }
     }
 }
