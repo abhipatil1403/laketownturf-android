@@ -39,6 +39,7 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import coil.compose.SubcomposeAsyncImage
 import com.example.laketownturf.data.model.UserStatus
 import com.example.laketownturf.ui.components.LTTDangerButton
 import com.example.laketownturf.ui.components.LTTSecondaryButton
@@ -118,6 +119,13 @@ fun PendingApprovalScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
+            SubcomposeAsyncImage(
+                model = "file:///android_asset/closures/${if (isRevoked) "access_revoked" else "approval_pending"}.webp",
+                contentDescription = null,
+                contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                modifier = Modifier.fillMaxWidth().height(190.dp),
+            )
+            Spacer(modifier = Modifier.height(12.dp))
             // Animated icon
             Box(
                 modifier = Modifier

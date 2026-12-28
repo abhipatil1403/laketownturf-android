@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import coil.compose.SubcomposeAsyncImage
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.laketownturf.data.model.*
 import com.example.laketownturf.utils.*
@@ -301,6 +302,15 @@ fun EmptyBookingsState() {
     val cs = MaterialTheme.colorScheme
     Column(Modifier.fillMaxSize().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         Box(Modifier.size(120.dp).background(cs.primary.copy(alpha = 0.05f), CircleShape), contentAlignment = Alignment.Center) { Box(Modifier.size(80.dp).background(cs.primary.copy(alpha = 0.1f), CircleShape), contentAlignment = Alignment.Center) { Icon(Icons.Outlined.CalendarMonth, null, Modifier.size(40.dp), tint = cs.primary) } }
-        Spacer(Modifier.height(32.dp)); Text("No bookings yet", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = cs.onBackground); Spacer(Modifier.height(12.dp)); Text("Your upcoming and past turf games\nwill appear here once you book.", style = MaterialTheme.typography.bodyLarge, color = cs.onSurfaceVariant, textAlign = TextAlign.Center)
+        SubcomposeAsyncImage(
+            model = "file:///android_asset/closures/no_bookings.webp",
+            contentDescription = null,
+            contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+            modifier = Modifier.fillMaxWidth().height(190.dp),
+        )
+        Spacer(Modifier.height(12.dp))
+        Text("No bookings yet", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = cs.onBackground)
+        Spacer(Modifier.height(12.dp))
+        Text("Your upcoming and past turf games\nwill appear here once you book.", style = MaterialTheme.typography.bodyLarge, color = cs.onSurfaceVariant, textAlign = TextAlign.Center)
     }
 }
