@@ -24,16 +24,20 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.SubcomposeAsyncImage
+import com.example.laketownturf.theme.PrimaryGreen
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import java.text.NumberFormat
 
+private val mint = PrimaryGreen
+private val pitch = Color(0xFF1E2025)
+private val pale = Color(0xFFCDD0D8)
 private fun money(value: Double) = NumberFormat.getCurrencyInstance(Locale("en","IN")).apply {
     if (value % 1.0 == 0.0) maximumFractionDigits = 0
 }.format(value)
@@ -94,14 +98,12 @@ private fun ActivityChart(stats: UserStats) {
     val selected = picked?.let { LocalDate.parse(it) }?.takeIf { it in start..end }
         ?: days.keys.maxOrNull() ?: end
     val detail = days[selected]
-    val cs = MaterialTheme.colorScheme
-    val pale = cs.onSurfaceVariant
-    val shades = listOf(lerp(cs.surface, cs.onSurface, .09f)) +
-        listOf(.38f, .58f, .78f, 1f).map { lerp(cs.surface, cs.primary, it) }
+    val shades = listOf(Color(0xFF383B43), Color(0xFF388665), Color(0xFF52BE88),
+        Color(0xFF80E99D), Color(0xFFCEFF92))
     val short = DateTimeFormatter.ofPattern("MMM yyyy", Locale.ENGLISH)
     val full = DateTimeFormatter.ofPattern("EEE, d MMM yyyy", Locale.ENGLISH)
     val total = days.values.sumOf { it.matches }
-    Surface(shape = RoundedCornerShape(24.dp), color = cs.surface, contentColor = cs.onSurface) {
+    Surface(shape = RoundedCornerShape(24.dp), color = pitch, contentColor = Color.White) {
         Column(Modifier.fillMaxWidth().padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -120,62 +122,56 @@ private fun ActivityChart(stats: UserStats) {
                 }
             }
             Spacer(Modifier.height(18.dp))
-            // Keep partial weeks intact across month boundaries. Each column is one Monday–Sunday week.
-            val firstMonday = start.minusDays(start.dayOfWeek.value - 1L)
-            val weeks = ((lastMonth.atEndOfMonth().toEpochDay() - firstMonday.toEpochDay()) / 7 + 1).toInt()
-            val labels = listOf("M", "T", "W", "T", "F", "S", "S")
             val monthName = DateTimeFormatter.ofPattern("MMM", Locale.ENGLISH)
+            // Each month owns its partial weeks. A gap always separates adjacent months.
             BoxWithConstraints(Modifier.fillMaxWidth()) {
-                val gutter = 24.dp
-                val cell = minOf(26.dp, (maxWidth - gutter) / weeks)
-                Column(Modifier.align(Alignment.Center)) {
-                    Row(Modifier.padding(start = gutter, bottom = 6.dp).width(cell * weeks)) {
-                        months.forEach { month ->
-                            Text(month.format(monthName), Modifier.weight(month.lengthOfMonth().toFloat()),
-                                textAlign = TextAlign.Center, style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.SemiBold, color = pale)
-                        }
-                    }
-                    labels.forEachIndexed { row, label ->
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.width(gutter).height(cell), contentAlignment = Alignment.CenterStart) {
-                                if (row % 2 == 0) Text(label, style = MaterialTheme.typography.labelSmall, color = pale)
-                            }
-                            repeat(weeks) { week ->
-                                val date = firstMonday.plusDays(week * 7L + row)
-                                val count = days[date]?.matches ?: 0
-                                val shape = RoundedCornerShape(4.dp)
-                                val tile = Modifier.size(cell).padding(1.5.dp)
-                                when {
-                                    date < start || date > lastMonth.atEndOfMonth() -> Spacer(tile)
-                                    date > end -> Spacer(tile.border(1.dp, cs.outlineVariant, shape))
-                                    else -> {
-                                        val active = selected == date
-                                        Box(tile.clip(shape).background(shades[count.coerceIn(0, 4)])
-                                            .then(if (active) Modifier.border(2.dp, cs.onSurface, shape) else Modifier)
-                                            .selectable(selected = active, onClick = { picked = date.toString() })
-                                            .semantics {
-                                                contentDescription = "${date.format(full)}, $count " +
-                                                    if (count == 1) "match" else "matches"
-                                            })
+                val gap = 6.dp
+                val monthWeeks = months.associateWith { (it.atDay(1).dayOfWeek.value - 1 + it.lengthOfMonth() + 6) / 7 }
+                val cellSize = with(androidx.compose.ui.platform.LocalDensity.current) {
+                    val available = constraints.maxWidth - gap.roundToPx() * (months.size - 1)
+                    (available / monthWeeks.values.sum()).coerceAtLeast(1).toDp()
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap, Alignment.CenterHorizontally)) {
+                months.forEach { month ->
+                    val offset = month.atDay(1).dayOfWeek.value - 1
+                    val weeks = monthWeeks.getValue(month)
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        repeat(7) { weekday ->
+                            Row {
+                                repeat(weeks) { week ->
+                                    val number = week * 7 + weekday + 1 - offset
+                                    val cell = Modifier.size(cellSize)
+                                    if (number !in 1..month.lengthOfMonth() || month.atDay(number) > end) {
+                                        Spacer(cell)
+                                    } else {
+                                        val date = month.atDay(number)
+                                        val count = days[date]?.matches ?: 0
+                                        val active = date == selected
+                                        val shape = RoundedCornerShape(3.dp)
+                                        Box(cell.selectable(selected = active, onClick = { picked = date.toString() })
+                                            .semantics { contentDescription = "${date.format(full)}, $count matches" }
+                                            .padding(1.25.dp).background(shades[count.coerceAtMost(4)], shape)
+                                            .then(if (active) Modifier.border(1.5.dp, Color.White, shape) else Modifier))
                                     }
                                 }
                             }
                         }
+                        Text(month.format(monthName), Modifier.padding(top = 6.dp),
+                            style = MaterialTheme.typography.labelMedium, color = pale)
                     }
                 }
             }
+            }
             Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End)) {
-                Text("Matches per day", Modifier.weight(1f), color = pale, style = MaterialTheme.typography.bodySmall)
                 Text("0", color = pale, style = MaterialTheme.typography.labelSmall)
                 shades.forEach { Box(Modifier.size(11.dp).background(it, RoundedCornerShape(3.dp))) }
-                Text("4+", color = pale, style = MaterialTheme.typography.labelSmall)
+                Text("4+ matches", color = pale, style = MaterialTheme.typography.labelSmall)
             }
-            HorizontalDivider(color = cs.outlineVariant)
+            HorizontalDivider(color = Color.White.copy(alpha = .14f))
             Spacer(Modifier.height(12.dp))
-            Text(selected.format(full), style = MaterialTheme.typography.titleSmall, color = cs.onSurface)
-            Text(if (detail == null) "No finished matches on this day" else
+            Text(selected.format(full), style = MaterialTheme.typography.titleSmall, color = Color.White)
+            Text(if (detail == null) "No finished matches" else
                 "${detail.matches} ${if (detail.matches == 1) "match" else "matches"}  ·  ${detail.duration}  ·  ${money(detail.spent)}",
                 style = MaterialTheme.typography.bodyMedium, color = pale)
         }

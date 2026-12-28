@@ -308,12 +308,13 @@ fun HomeScreen(
 
     // Booking Details Bottom Sheet
     if (selectedSlotToBook != null) {
+        val activePlayers by viewModel.activePlayers.collectAsState()
         BookingDetailsSheet(
             slot = selectedSlotToBook!!,
             pricing = uiState.pricing,
             isBooking = uiState.isBooking,
             savedPlayers = uiState.savedPlayers,
-            allActiveUsers = uiState.allActiveUsers,
+            allActiveUsers = activePlayers,
             onSavePlayer = viewModel::savePlayer,
             onRemoveSavedPlayer = viewModel::removeSavedPlayer,
             onDismiss = { selectedSlotToBook = null },

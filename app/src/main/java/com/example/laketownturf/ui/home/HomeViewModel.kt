@@ -20,6 +20,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Job
 import java.time.LocalDate
@@ -54,7 +57,6 @@ data class HomeUiState(
     val currentUserId: String? = null,
     val togglingWaitlistForSlotId: String? = null,
     val savedPlayers: List<Player> = emptyList(),
-    val allActiveUsers: List<Player> = emptyList(),
     val recommendedSlot: Slot? = null,
     val recommendationReason: String? = null,
     val deepLinkedSlot: Slot? = null
@@ -71,6 +73,7 @@ class HomeViewModel(
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
 
     private var fetchJob: Job? = null
+    private var observedToken: Pair<String, String?>? = null
     private var watched = emptyMap<LocalDate, WeeklySchedule>()
     private var week = emptyMap<LocalDate, List<Slot>>()
     private var pendingBooking: PendingBooking? = null
@@ -128,27 +131,24 @@ class HomeViewModel(
         }
         observeSettings()
         listenToPaymentResults()
-        
-        viewModelScope.launch {
-            userRepository.observeActiveUsers().collect { users ->
-                val players = users.map { user ->
-                    val rawFlat = user.flatNo
-                    val block = if (user.type == com.example.laketownturf.data.model.UserType.SOCIETY && rawFlat.contains("-")) {
-                        rawFlat.substringBefore("-").trim()
-                    } else {
-                        ""
-                    }
-                    val flat = if (user.type == com.example.laketownturf.data.model.UserType.SOCIETY && rawFlat.contains("-")) {
-                        rawFlat.substringAfter("-").trim()
-                    } else {
-                        rawFlat.trim()
-                    }
-                    Player(name = user.name, blockNo = block, flatNo = flat)
-                }
-                _uiState.update { it.copy(allActiveUsers = players) }
-            }
-        }
     }
+
+    val activePlayers = userRepository.observeActiveUsers().map { users ->
+        users.map { user ->
+            val rawFlat = user.flatNo
+            val block = if (user.type == com.example.laketownturf.data.model.UserType.SOCIETY && rawFlat.contains("-")) {
+                rawFlat.substringBefore("-").trim()
+            } else {
+                ""
+            }
+            val flat = if (user.type == com.example.laketownturf.data.model.UserType.SOCIETY && rawFlat.contains("-")) {
+                rawFlat.substringAfter("-").trim()
+            } else {
+                rawFlat.trim()
+            }
+            Player(name = user.name, blockNo = block, flatNo = flat)
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000, replayExpirationMillis = 0), emptyList())
 
     private fun listenToPaymentResults() {
         viewModelScope.launch {
@@ -199,6 +199,7 @@ class HomeViewModel(
         if (uid != null) {
             viewModelScope.launch {
                 userRepository.observeUser(uid).collect { user ->
+                    observedToken = uid to user?.fcmToken
                     _uiState.update { it.copy(savedPlayers = user?.savedPlayers ?: emptyList()) }
                 }
             }
@@ -402,17 +403,15 @@ class HomeViewModel(
                 com.example.laketownturf.utils.SharedBookingState.pendingRebookData = null
                 refreshWeek(_uiState.value.selectedDate)
                 viewModelScope.launch {
-                    val userResult = userRepository.getUser(uid)
-                    if (userResult.isSuccess) {
-                        val userToken = userResult.getOrNull()?.fcmToken
-                        if (!userToken.isNullOrBlank()) {
-                            ApiClient.sendPushNotification(
-                                token = userToken,
-                                title = "Payment received",
-                                body = "Your booking is pending office approval. Tap to view it in Bookings.",
-                                link = "laketownturf://bookings?bookingId=" + android.net.Uri.encode("booking_${booking.slot.slotId}")
-                            )
-                        }
+                    val userToken = observedToken?.takeIf { it.first == uid }?.second?.takeIf { it.isNotBlank() }
+                        ?: userRepository.getUser(uid).getOrNull()?.fcmToken
+                    if (!userToken.isNullOrBlank()) {
+                        ApiClient.sendPushNotification(
+                            token = userToken,
+                            title = "Payment received",
+                            body = "Your booking is pending office approval. Tap to view it in Bookings.",
+                            link = "laketownturf://bookings?bookingId=" + android.net.Uri.encode("booking_${booking.slot.slotId}")
+                        )
                     }
                 }
             } else {

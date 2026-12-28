@@ -76,8 +76,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.laketownturf.data.model.UserType
-import com.example.laketownturf.data.repository.AppSettings
-import com.example.laketownturf.data.repository.SettingsRepository
 import com.example.laketownturf.ui.components.LTTButton
 import com.example.laketownturf.ui.components.LTTDangerButton
 import com.example.laketownturf.ui.components.ShimmerLoadingList
@@ -103,7 +101,7 @@ fun ProfileScreen(
     val isDarkMode by ThemePreference.isDarkMode.collectAsState()
     var showLogoutDialog by remember { mutableStateOf(false) }
     var showContactOfficeDialog by remember { mutableStateOf(false) }
-    val officeSettings by remember { SettingsRepository().observeSettings() }.collectAsState(initial = AppSettings())
+    val officeSettings = uiState.settings
     val interactionSource = remember { MutableInteractionSource() }
 
 
