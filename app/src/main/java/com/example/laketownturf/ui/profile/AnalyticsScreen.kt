@@ -127,40 +127,43 @@ private fun ActivityChart(stats: UserStats) {
             BoxWithConstraints(Modifier.fillMaxWidth()) {
                 val gap = 6.dp
                 val monthWeeks = months.associateWith { (it.atDay(1).dayOfWeek.value - 1 + it.lengthOfMonth() + 6) / 7 }
-                val cellSize = with(androidx.compose.ui.platform.LocalDensity.current) {
-                    val available = constraints.maxWidth - gap.roundToPx() * (months.size - 1)
-                    (available / monthWeeks.values.sum()).coerceAtLeast(1).toDp()
+                // Keep seven rows at the same height even when a month needs a sixth week.
+                val density = androidx.compose.ui.platform.LocalDensity.current
+                val available = constraints.maxWidth - with(density) { gap.roundToPx() } * (months.size - 1)
+                val rowHeight = with(density) { (available / 15).coerceAtLeast(1).toDp() }
+                val cellSize = with(density) {
+                    (available / monthWeeks.values.sum().coerceAtLeast(15)).coerceAtLeast(1).toDp()
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap, Alignment.CenterHorizontally)) {
-                months.forEach { month ->
-                    val offset = month.atDay(1).dayOfWeek.value - 1
-                    val weeks = monthWeeks.getValue(month)
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        repeat(7) { weekday ->
-                            Row {
-                                repeat(weeks) { week ->
-                                    val number = week * 7 + weekday + 1 - offset
-                                    val cell = Modifier.size(cellSize)
-                                    if (number !in 1..month.lengthOfMonth() || month.atDay(number) > end) {
-                                        Spacer(cell)
-                                    } else {
-                                        val date = month.atDay(number)
-                                        val count = days[date]?.matches ?: 0
-                                        val active = date == selected
-                                        val shape = RoundedCornerShape(3.dp)
-                                        Box(cell.selectable(selected = active, onClick = { picked = date.toString() })
-                                            .semantics { contentDescription = "${date.format(full)}, $count matches" }
-                                            .padding(1.25.dp).background(shades[count.coerceAtMost(4)], shape)
-                                            .then(if (active) Modifier.border(1.5.dp, Color.White, shape) else Modifier))
+                    months.forEach { month ->
+                        val offset = month.atDay(1).dayOfWeek.value - 1
+                        val weeks = monthWeeks.getValue(month)
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            repeat(7) { weekday ->
+                                Row(Modifier.height(rowHeight), verticalAlignment = Alignment.CenterVertically) {
+                                    repeat(weeks) { week ->
+                                        val number = week * 7 + weekday + 1 - offset
+                                        val cell = Modifier.size(cellSize)
+                                        if (number !in 1..month.lengthOfMonth() || month.atDay(number) > end) {
+                                            Spacer(cell)
+                                        } else {
+                                            val date = month.atDay(number)
+                                            val count = days[date]?.matches ?: 0
+                                            val active = date == selected
+                                            val shape = RoundedCornerShape(3.dp)
+                                            Box(cell.selectable(selected = active, onClick = { picked = date.toString() })
+                                                .semantics { contentDescription = "${date.format(full)}, $count matches" }
+                                                .padding(1.25.dp).background(shades[count.coerceAtMost(4)], shape)
+                                                .then(if (active) Modifier.border(1.5.dp, Color.White, shape) else Modifier))
+                                        }
                                     }
                                 }
                             }
+                            Text(month.format(monthName), Modifier.padding(top = 6.dp),
+                                style = MaterialTheme.typography.labelMedium, color = pale, maxLines = 1)
                         }
-                        Text(month.format(monthName), Modifier.padding(top = 6.dp),
-                            style = MaterialTheme.typography.labelMedium, color = pale)
                     }
                 }
-            }
             }
             Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End)) {
