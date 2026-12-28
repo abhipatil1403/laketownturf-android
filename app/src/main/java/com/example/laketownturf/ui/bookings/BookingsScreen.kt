@@ -67,7 +67,14 @@ fun BookingsScreen(
                     val now by TurfClock.minutes.collectAsState()
                     val groups = remember(ordered, now) { ordered.groupBy { it.filterName(now) } }
                     val filtered = groups[selectedFilter].orEmpty()
-                    val tickets = if (selectedFilter == "Upcoming") filtered else filtered.asReversed()
+                    val tickets = remember(filtered, selectedFilter, now) {
+                        if (selectedFilter != "Upcoming") filtered.asReversed()
+                        else {
+                            val (live, rest) = filtered.partition { it.liveStatus(now) == "IN PLAY" }
+                            val (future, earlier) = rest.partition { it.startAt()?.isAfter(now) == true }
+                            live + future + earlier.asReversed()
+                        }
+                    }
                     val link = uiState.deepLinkedBookingId
                     LaunchedEffect(link, selectedFilter, tickets) {
                         if (link != null) {
@@ -89,9 +96,15 @@ fun BookingsScreen(
                     val next = tickets.indexOfFirst { it.startAt()?.isAfter(now) == true }
                     fun heading(index: Int): String? {
                         if (selectedFilter != "Upcoming" || index < 0) return null
-                        return if (index == next) "Next booking" else bookingGroupLabel(tickets[index], now.toLocalDate())
+                        val ticket = tickets[index]
+                        return when {
+                            ticket.liveStatus(now) == "IN PLAY" -> "Playing now"
+                            index == next -> "Next booking"
+                            ticket.startAt()?.isAfter(now) == false -> "Earlier · Awaiting approval"
+                            else -> bookingGroupLabel(ticket, now.toLocalDate())
+                        }
                     }
-                    LazyColumn(state = listState, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    LazyColumn(state = listState, contentPadding = PaddingValues(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         if (tickets.isEmpty()) item {
                             Text("No ${selectedFilter.lowercase()} bookings", Modifier.fillMaxWidth().padding(24.dp),
                                 textAlign = TextAlign.Center, color = cs.onSurfaceVariant)
@@ -166,12 +179,17 @@ fun BookingCard(booking: Booking, isCancelling: Boolean, featured: Boolean = fal
 
     val shape = MaterialTheme.shapes.large
     Card(Modifier.fillMaxWidth(), shape = shape,
-        colors = CardDefaults.cardColors(containerColor = if (featured) cs.primary.copy(alpha = 0.06f) else cs.surface),
-        border = if (featured) androidx.compose.foundation.BorderStroke(1.dp, cs.primary.copy(alpha = 0.25f)) else null,
-        elevation = CardDefaults.cardElevation(0.dp)) {
+        colors = CardDefaults.cardColors(containerColor = cs.surface),
+        border = if (featured) androidx.compose.foundation.BorderStroke(1.dp, cs.outlineVariant) else null,
+        elevation = CardDefaults.cardElevation(if (featured) 2.dp else 0.dp)) {
         Column(Modifier.padding(14.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                if (parsedDate != null) BookingDateBlock(parsedDate) else Text(booking.date, Modifier.width(54.dp), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+                if (parsedDate != null) {
+                    Surface(shape = MaterialTheme.shapes.medium,
+                        color = if (featured) cs.inverseSurface else cs.surface) {
+                        BookingDateBlock(parsedDate, featured)
+                    }
+                } else Text(booking.date, Modifier.width(54.dp), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
                 Box(Modifier.padding(horizontal = 14.dp).height(82.dp).width(1.dp).background(cs.outlineVariant.copy(alpha = 0.7f)))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Text("${TimeUtils.formatTime12hr(booking.startTime)} – ${TimeUtils.formatTime12hr(booking.endTime)}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = cs.onSurface)
@@ -207,23 +225,37 @@ fun BookingCard(booking: Booking, isCancelling: Boolean, featured: Boolean = fal
                 }
                 BookingActionButton(Icons.Outlined.Repeat, "Book again") { onBookAgain(booking) }
             }
-            if (canCancel) Row(Modifier.fillMaxWidth().padding(top = 7.dp).background(cs.error.copy(alpha = 0.06f), RoundedCornerShape(12.dp)).padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Outlined.Schedule, null, Modifier.size(16.dp), tint = cs.error)
-                Column(Modifier.weight(1f).padding(start = 7.dp)) { Text("Cancellation closes in", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant); Text(timeRemaining, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Medium, color = cs.error) }
-                TextButton(onClick = { showCancelDialog = true }, contentPadding = PaddingValues(horizontal = 8.dp)) { Text("Cancel booking", color = cs.error, style = MaterialTheme.typography.labelLarge) }
+            if (canCancel) {
+                HorizontalDivider(color = cs.outlineVariant.copy(alpha = .6f))
+                FlowRow(Modifier.fillMaxWidth().padding(top = 6.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween) {
+                    Row(Modifier.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Outlined.Schedule, null, Modifier.size(18.dp), tint = cs.onSurfaceVariant)
+                        Column(Modifier.padding(horizontal = 8.dp)) {
+                            Text("Cancellation closes in", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+                            Text(timeRemaining, style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
+                                color = cs.onSurface, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                    TextButton(onClick = { showCancelDialog = true }, enabled = !isCancelling,
+                        modifier = Modifier.heightIn(min = 48.dp), shape = MaterialTheme.shapes.medium,
+                        colors = ButtonDefaults.textButtonColors(contentColor = cs.error)) {
+                        Text("Cancel booking", style = MaterialTheme.typography.labelLarge)
+                    }
+                }
             }
         }
     }
 }
 
 @Composable
-private fun BookingDateBlock(date: LocalDate) {
+private fun BookingDateBlock(date: LocalDate, featured: Boolean) {
     val cs = MaterialTheme.colorScheme
-    Column(Modifier.width(54.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(date.format(DateTimeFormatter.ofPattern("MMM", Locale.ENGLISH)).uppercase(), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, color = cs.primary)
-        Text(date.dayOfMonth.toString(), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold, color = cs.onSurface)
-        Text(date.format(DateTimeFormatter.ofPattern("EEE", Locale.ENGLISH)).uppercase(), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
-        if (date.year != LocalDate.now(TurfClock.zone).year) Text(date.year.toString(), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+    Column(Modifier.width(54.dp).padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(date.format(DateTimeFormatter.ofPattern("MMM", Locale.ENGLISH)).uppercase(), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, color = if (featured) cs.inverseOnSurface else cs.primary)
+        Text(date.dayOfMonth.toString(), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold, color = if (featured) cs.inverseOnSurface else cs.onSurface)
+        Text(date.format(DateTimeFormatter.ofPattern("EEE", Locale.ENGLISH)).uppercase(), style = MaterialTheme.typography.bodySmall, color = if (featured) cs.inverseOnSurface else cs.onSurfaceVariant)
+        if (date.year != LocalDate.now(TurfClock.zone).year) Text(date.year.toString(), style = MaterialTheme.typography.bodySmall, color = if (featured) cs.inverseOnSurface else cs.onSurfaceVariant)
     }
 }
 

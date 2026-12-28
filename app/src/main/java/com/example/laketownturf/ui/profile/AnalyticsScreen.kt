@@ -125,12 +125,12 @@ private fun ActivityChart(stats: UserStats) {
             val monthName = DateTimeFormatter.ofPattern("MMM", Locale.ENGLISH)
             // Each month owns its partial weeks. A gap always separates adjacent months.
             BoxWithConstraints(Modifier.fillMaxWidth()) {
-                val cellSize = minOf(14.dp, (maxWidth - 18.dp) / 18)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                val cellSize = minOf(15.dp, (maxWidth - 18.dp) / 18)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
                 months.forEach { month ->
                     val offset = month.atDay(1).dayOfWeek.value - 1
                     val weeks = (offset + month.lengthOfMonth() + 6) / 7
-                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         repeat(7) { weekday ->
                             Row {
                                 repeat(weeks) { week ->
@@ -145,7 +145,7 @@ private fun ActivityChart(stats: UserStats) {
                                         val shape = RoundedCornerShape(3.dp)
                                         Box(cell.selectable(selected = active, onClick = { picked = date.toString() })
                                             .semantics { contentDescription = "${date.format(full)}, $count matches" }
-                                            .padding(1.5.dp).background(shades[count.coerceAtMost(4)], shape)
+                                            .padding(1.25.dp).background(shades[count.coerceAtMost(4)], shape)
                                             .then(if (active) Modifier.border(1.5.dp, Color.White, shape) else Modifier))
                                     }
                                 }

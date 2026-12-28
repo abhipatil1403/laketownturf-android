@@ -18,12 +18,11 @@ class BookingRepository {
     private val bookingsCollection = db.collection("bookings")
     private val waitlistsCollection = db.collection("waitlists")
 
-    /**
-     * Observes all slots for a specific date (YYYY-MM-DD) in real-time.
-     */
-    fun getSlotsForDateFlow(dateStr: String, schedule: WeeklySchedule): Flow<Result<List<Slot>>> = callbackFlow {
+    // Share one listener per collection across the visible booking window.
+    fun watchWeek(schedules: Map<LocalDate, WeeklySchedule>): Flow<Result<Map<LocalDate, List<Slot>>>> = callbackFlow {
         try {
-            val virtualSlots = schedule.slots(LocalDate.parse(dateStr))
+            val dates = schedules.keys.map { it.toString() }
+            val virtualSlots = schedules.mapValues { (date, schedule) -> schedule.slots(date) }
 
             var currentOverrides = mapOf<String, Slot>()
             var currentBookings = mapOf<String, Booking>()
@@ -33,22 +32,24 @@ class BookingRepository {
             var pricesReady = false
             var bookingsReady = false
             var waitlistsReady = false
-            var last: List<Slot>? = null
+            var last: Map<LocalDate, List<Slot>>? = null
             fun emitFinalSlots() {
                 if (!pricesReady || !bookingsReady || !waitlistsReady) return
-                val finalSlots = virtualSlots.map { vSlot ->
-                    val override = currentOverrides[vSlot.slotId]?.takeIf { it.endTime == vSlot.endTime }
-                    val booking = currentBookings[vSlot.slotId] ?: currentBookings.values.firstOrNull {
-                        it.startTime < vSlot.endTime && it.endTime > vSlot.startTime
+                val byDate = currentBookings.values.groupBy { it.date }
+                val finalSlots = virtualSlots.mapValues { (date, slots) ->
+                    val bookings = byDate[date.toString()].orEmpty()
+                    slots.map { slot ->
+                        val override = currentOverrides[slot.slotId]?.takeIf { it.endTime == slot.endTime }
+                        val booking = currentBookings[slot.slotId] ?: bookings.firstOrNull {
+                            it.startTime < slot.endTime && it.endTime > slot.startTime
+                        }
+                        slot.copy(
+                            price = override?.price ?: slot.price,
+                            isBooked = booking != null,
+                            bookedBy = booking?.uid,
+                            waitlistUsers = currentWaitlists[slot.slotId].orEmpty()
+                        )
                     }
-                    val waitlistUsers = currentWaitlists[vSlot.slotId] ?: emptyList()
-                    
-                    vSlot.copy(
-                        price = override?.price ?: vSlot.price,
-                        isBooked = booking != null,
-                        bookedBy = booking?.uid,
-                        waitlistUsers = waitlistUsers
-                    )
                 }
                 if (finalSlots != last) {
                     last = finalSlots
@@ -57,7 +58,7 @@ class BookingRepository {
             }
 
             // 2. Fetch Overrides
-            val overridesReg = slotsCollection.whereEqualTo("date", dateStr).addSnapshotListener { snapshot, error ->
+            val overridesReg = slotsCollection.whereIn("date", dates).addSnapshotListener { snapshot, error ->
                 if (error != null) {
                     trySend(Result.failure(error))
                     close()
@@ -69,7 +70,7 @@ class BookingRepository {
             }
 
             // 3. Fetch Bookings
-            val bookingsReg = bookingsCollection.whereEqualTo("date", dateStr).addSnapshotListener { snapshot, error ->
+            val bookingsReg = bookingsCollection.whereIn("date", dates).addSnapshotListener { snapshot, error ->
                 if (error != null) {
                     trySend(Result.failure(error))
                     close()
@@ -83,7 +84,7 @@ class BookingRepository {
             }
 
             // 4. Fetch Waitlists
-            val waitlistsReg = waitlistsCollection.whereEqualTo("date", dateStr).addSnapshotListener { snapshot, error ->
+            val waitlistsReg = waitlistsCollection.whereIn("date", dates).addSnapshotListener { snapshot, error ->
                 if (error != null) {
                     trySend(Result.failure(error))
                     close()
@@ -109,7 +110,7 @@ class BookingRepository {
             }
         } catch (e: Exception) {
             trySend(Result.failure(e))
-            close(e)
+            close()
         }
     }
 

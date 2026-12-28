@@ -23,7 +23,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Job
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
+import com.example.laketownturf.data.repository.WeeklySchedule
 
 data class PaymentOrderInfo(
     val orderId: String,
@@ -71,6 +71,8 @@ class HomeViewModel(
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
 
     private var fetchJob: Job? = null
+    private var watched = emptyMap<LocalDate, WeeklySchedule>()
+    private var week = emptyMap<LocalDate, List<Slot>>()
     private var pendingBooking: PendingBooking? = null
     private var lastBookingAttemptTime: Long = 0L
 
@@ -112,7 +114,6 @@ class HomeViewModel(
             }
         }
         
-        fetchSlotsForDate(_uiState.value.selectedDate)
         viewModelScope.launch {
             TurfClock.minutes.collect { minute ->
                 val previous = _uiState.value
@@ -122,7 +123,7 @@ class HomeViewModel(
                 if (selected != previous.selectedDate) {
                     targetDeepLinkSlotId = null
                     onDateSelected(selected)
-                }
+                } else if (day != previous.minute.toLocalDate()) refreshWeek(selected)
             }
         }
         observeSettings()
@@ -180,7 +181,6 @@ class HomeViewModel(
         viewModelScope.launch {
             settingsRepository.observeSettings().collect { settings ->
                 val selected = _uiState.value.selectedDate
-                val changed = currentSettings?.isMaintenanceActiveForDate(selected) != settings.isMaintenanceActiveForDate(selected) || currentSettings?.scheduleFor(selected) != settings.scheduleFor(selected) || currentSettings?.isClosed(selected) != settings.isClosed(selected)
                 currentSettings = settings
                 _uiState.update { currentState ->
                     val isMaintenance = settings.isMaintenanceActiveForDate(currentState.selectedDate)
@@ -191,7 +191,7 @@ class HomeViewModel(
                         maintenanceMessage = if (settings.isClosed(currentState.selectedDate)) "The turf is closed on this day." else if (isMaintenance) settings.maintenanceMessage else null
                     ).withRecommendation()
                 }
-                if (changed) fetchSlotsForDate(selected)
+                refreshWeek(selected)
             }
         }
         
@@ -220,44 +220,47 @@ class HomeViewModel(
     }
 
     fun onDateSelected(date: LocalDate) {
-        if (date == _uiState.value.selectedDate && fetchJob?.isActive == true) return
-        val settings = currentSettings
-        val isMaintenance = settings?.isMaintenanceActiveForDate(date) ?: false
-        val msg = if (settings?.isClosed(date) == true) "The turf is closed on this day." else if (isMaintenance) settings.maintenanceMessage else null
-        
-        _uiState.update { 
-            it.copy(
-                selectedDate = date, 
-                isLoading = true, 
-                error = null,
-                isMaintenanceActive = isMaintenance || settings?.isClosed(date) == true,
-                maintenanceMessage = msg
-            ) 
-        }
-        fetchSlotsForDate(date)
+        if (date != _uiState.value.selectedDate) targetDeepLinkSlotId = null
+        refreshWeek(date)
     }
 
-    private fun fetchSlotsForDate(date: LocalDate) {
-        val dateStr = date.format(DateTimeFormatter.ISO_LOCAL_DATE)
-        fetchJob?.cancel()
+    private fun refreshWeek(date: LocalDate) {
         val settings = currentSettings
-        val closed = settings?.isClosed(date) == true || settings?.isMaintenanceActiveForDate(date) == true
-        _uiState.update { it.copy(isLoading = !closed, slots = emptyList(), selectedDate = date,
-            error = null, recommendedSlot = null, recommendationReason = null) }
-        if (settings == null || closed) return
-        fetchJob = viewModelScope.launch {
-            bookingRepository.getSlotsForDateFlow(dateStr, currentSettings?.scheduleFor(date) ?: return@launch).collect { result ->
-                if (_uiState.value.selectedDate != date) return@collect
-                result.fold(
-                    onSuccess = { slots ->
+        val today = _uiState.value.minute.toLocalDate()
+        val dates = (0L..6L).map { today.plusDays(it) } + date
+        val schedules = if (settings == null) emptyMap() else dates.distinct()
+            .filterNot { settings.isClosed(it) || settings.isMaintenanceActiveForDate(it) }
+            .associateWith { settings.scheduleFor(it) }
+
+        if (schedules != watched || fetchJob?.isActive != true) {
+            fetchJob?.cancel()
+            week = week.filterKeys { it in schedules && schedules[it] == watched[it] }
+            watched = schedules
+            if (schedules.isNotEmpty()) fetchJob = viewModelScope.launch {
+                bookingRepository.watchWeek(schedules).collect { result ->
+                    result.fold(onSuccess = { snapshot ->
+                        week = snapshot
+                        val selected = _uiState.value.selectedDate
+                        val slots = snapshot[selected] ?: return@collect
                         _uiState.update { it.copy(slots = slots, isLoading = false).withRecommendation() }
                         checkDeepLinkSlot(slots)
-                    },
-                    onFailure = { e ->
-                        _uiState.update { it.copy(error = ErrorMessageHelper.getFriendlyMessage(e), isLoading = false) }
-                    }
-                )
+                    }, onFailure = { error ->
+                        week = emptyMap()
+                        _uiState.update { it.copy(slots = emptyList(), isLoading = false,
+                            error = ErrorMessageHelper.getFriendlyMessage(error)).withRecommendation() }
+                    })
+                }
             }
+        }
+        val closed = settings != null && date !in schedules
+        val cached = week[date]
+        _uiState.update {
+            it.copy(selectedDate = date, slots = cached.orEmpty(), isLoading = !closed && cached == null,
+                isMaintenanceActive = closed, maintenanceMessage = when {
+                    settings?.isClosed(date) == true -> "The turf is closed on this day."
+                    closed -> settings?.maintenanceMessage
+                    else -> null
+                }).withRecommendation()
         }
     }
 
@@ -397,7 +400,7 @@ class HomeViewModel(
             if (verified != null) {
                 _uiState.update { it.copy(isBooking = false, bookingSuccess = true) }
                 com.example.laketownturf.utils.SharedBookingState.pendingRebookData = null
-                fetchSlotsForDate(_uiState.value.selectedDate)
+                refreshWeek(_uiState.value.selectedDate)
                 viewModelScope.launch {
                     val userResult = userRepository.getUser(uid)
                     if (userResult.isSuccess) {

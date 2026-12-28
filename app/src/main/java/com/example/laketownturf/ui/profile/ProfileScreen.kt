@@ -282,9 +282,17 @@ fun ProfileScreen(
                     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.weight(1f, fill = uiState.isEditing).padding(vertical = 5.dp)) {
                             if (uiState.isEditing) {
+                                var draft by remember {
+                                    mutableStateOf(androidx.compose.ui.text.input.TextFieldValue(
+                                        uiState.editName, androidx.compose.ui.text.TextRange(uiState.editName.length)
+                                    ))
+                                }
                                 BasicTextField(
-                                    value = uiState.editName,
-                                    onValueChange = viewModel::onEditNameChange,
+                                    value = draft,
+                                    onValueChange = {
+                                        draft = it
+                                        viewModel.onEditNameChange(it.text)
+                                    },
                                     readOnly = uiState.isSaving,
                                     singleLine = true,
                                     textStyle = nameStyle,
