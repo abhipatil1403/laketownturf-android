@@ -89,20 +89,48 @@ object ApiClient {
         } catch (_: Exception) { null }
     }
 
-    suspend fun refundCashfreePayment(orderId: String): Boolean = withContext(Dispatchers.IO) {
+    suspend fun refundCashfreePayment(orderId: String): String = withContext(Dispatchers.IO) {
+        val token = FirebaseAuth.getInstance().currentUser?.getIdToken(false)?.await()?.token
+            ?: error("Sign in again to request a refund.")
+        val connection = URL("$BASE_URL/refund-cashfree-payment").openConnection() as HttpURLConnection
         try {
-            val token = FirebaseAuth.getInstance().currentUser?.getIdToken(false)?.await()?.token ?: return@withContext false
-            val connection = (URL("$BASE_URL/refund-cashfree-payment").openConnection() as HttpURLConnection).apply {
-                requestMethod = "POST"
-                setRequestProperty("Content-Type", "application/json")
-                setRequestProperty("Authorization", "Bearer $token")
-                connectTimeout = 15000
-                readTimeout = 20000
-                doOutput = true
-            }
+            connection.requestMethod = "POST"
+            connection.setRequestProperty("Content-Type", "application/json")
+            connection.setRequestProperty("Authorization", "Bearer $token")
+            connection.connectTimeout = 15000
+            connection.readTimeout = 30000
+            connection.doOutput = true
             connection.outputStream.use { it.write(JSONObject().put("order_id", orderId).toString().toByteArray(Charsets.UTF_8)) }
-            connection.responseCode == HttpURLConnection.HTTP_OK
-        } catch (_: Exception) { false }
+            val code = connection.responseCode
+            if (code != HttpURLConnection.HTTP_OK) {
+                val reason = connection.errorStream?.bufferedReader()?.use { it.readText() }
+                    ?.let { runCatching { JSONObject(it).optString("reason") }.getOrNull() }
+                error(when (reason) {
+                    "gateway_ip" -> "Cashfree blocked the refund server. Please contact the office."
+                    "gateway_auth" -> "Cashfree credentials need an office check."
+                    "environment" -> "Payment environment changed. Contact the office."
+                    "rejected" -> "Cashfree declined the refund. Contact the office."
+                    "review" -> "Refund needs review. Please contact the office."
+                    "deadline" -> "The cancellation window has closed."
+                    else -> when (code) {
+                        401 -> "Sign in again before cancelling."
+                        403 -> "Only the booking owner can cancel."
+                        404 -> "Payment record missing. Contact the office."
+                        else -> "Refund unconfirmed (HTTP $code). Check Bookings before retrying."
+                    }
+                })
+            }
+            val response = connection.inputStream.bufferedReader().use { JSONObject(it.readText()) }
+            when (response.optString("refund_status")) {
+                "SUCCESS" -> "refunded"
+                "PENDING", "PENDING_APPROVAL", "ONHOLD", "ACTIVE" -> "refund_pending"
+                else -> error("Cashfree did not confirm the refund. Contact the office.")
+            }
+        } catch (_: java.io.IOException) {
+            error("Refund response interrupted. Check Bookings before retrying.")
+        } finally {
+            connection.disconnect()
+        }
     }
 
     suspend fun createRazorpayOrder(amount: Int): String? = withContext(Dispatchers.IO) {

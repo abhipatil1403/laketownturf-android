@@ -237,20 +237,20 @@ class BookingRepository {
             val paymentId = booking.razorpayPaymentId
             val amount = booking.amount
 
-            if (!booking.cashfreeOrderId.isNullOrBlank()) {
-                val refundRequested = com.example.laketownturf.data.api.ApiClient.refundCashfreePayment(booking.cashfreeOrderId)
-                if (!refundRequested) throw Exception("Failed to request Cashfree refund.")
+            val refundStatus = if (!booking.cashfreeOrderId.isNullOrBlank()) {
+                com.example.laketownturf.data.api.ApiClient.refundCashfreePayment(booking.cashfreeOrderId)
             } else if (paymentId == null || paymentId.isBlank()) {
                 throw Exception("Cannot refund: No payment ID found.")
             } else {
                 val isRefunded = com.example.laketownturf.data.api.ApiClient.refundRazorpayPayment(paymentId, amount)
                 if (!isRefunded) throw Exception("Failed to process refund through Razorpay.")
+                "refunded"
             }
 
             // Update Firestore document
             val updates = mapOf(
                 "status" to com.example.laketownturf.data.model.BookingStatus.CANCELLED,
-                "paymentStatus" to if (!booking.cashfreeOrderId.isNullOrBlank()) "refund_pending" else "refunded"
+                "paymentStatus" to refundStatus
             )
             
             db.runBatch { batch ->
