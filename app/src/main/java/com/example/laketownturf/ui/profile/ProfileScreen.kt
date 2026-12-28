@@ -280,36 +280,38 @@ fun ProfileScreen(
                                     unfocusedContainerColor = Color.Transparent, focusedTextColor = cs.onBackground,
                                     unfocusedTextColor = cs.onBackground, cursorColor = cs.primary,
                                     focusedIndicatorColor = cs.primary, unfocusedIndicatorColor = cs.outline),
-                                modifier = Modifier.weight(1f).focusRequester(editFocusRequester))
-                            IconButton(onClick = viewModel::cancelEditing, enabled = !uiState.isSaving,
-                                modifier = Modifier.size(36.dp)) { Icon(Icons.Filled.Close, "Cancel name edit", tint = cs.onSurfaceVariant) }
-                            IconButton(onClick = viewModel::saveName, enabled = !uiState.isSaving,
-                                modifier = Modifier.size(36.dp)) { Icon(Icons.Filled.Check, "Save name", tint = cs.primary) }
+                                modifier = Modifier.weight(1f).height(48.dp).focusRequester(editFocusRequester))
+                            Row(Modifier.width(72.dp), verticalAlignment = Alignment.CenterVertically) {
+                                IconButton(onClick = viewModel::cancelEditing, enabled = !uiState.isSaving,
+                                    modifier = Modifier.size(36.dp)) { Icon(Icons.Filled.Close, "Cancel name edit", tint = cs.onSurfaceVariant) }
+                                IconButton(onClick = viewModel::saveName, enabled = !uiState.isSaving,
+                                    modifier = Modifier.size(36.dp)) { Icon(Icons.Filled.Check, "Save name", tint = cs.primary) }
+                            }
                         }
                     } else {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            modifier = Modifier.weight(1f),
-                            maxLines = 2,
-                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                            text = user.name,
-                            style = MaterialTheme.typography.headlineMedium,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = cs.onBackground,
-                        )
-                        IconButton(
-                            onClick = viewModel::startEditing,
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Edit,
-                                contentDescription = "Edit name",
-                                tint = cs.onSurfaceVariant,
-                                modifier = Modifier.size(20.dp),
+                            Text(
+                                modifier = Modifier.weight(1f),
+                                maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                text = user.name,
+                                style = MaterialTheme.typography.headlineMedium,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = cs.onBackground,
                             )
+                            Box(Modifier.width(72.dp), contentAlignment = Alignment.CenterStart) {
+                                IconButton(onClick = viewModel::startEditing, modifier = Modifier.size(36.dp)) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Edit,
+                                        contentDescription = "Edit name",
+                                        tint = cs.onSurfaceVariant,
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                }
+                            }
                         }
                     }
                 }
-            }
             }
 
             Spacer(modifier = Modifier.height(32.dp))
