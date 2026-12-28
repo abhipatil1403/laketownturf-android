@@ -11,7 +11,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Share
@@ -301,7 +300,6 @@ private fun bookingGroupLabel(booking: Booking, today: LocalDate): String {
 fun EmptyBookingsState() {
     val cs = MaterialTheme.colorScheme
     Column(Modifier.fillMaxSize().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        Box(Modifier.size(120.dp).background(cs.primary.copy(alpha = 0.05f), CircleShape), contentAlignment = Alignment.Center) { Box(Modifier.size(80.dp).background(cs.primary.copy(alpha = 0.1f), CircleShape), contentAlignment = Alignment.Center) { Icon(Icons.Outlined.CalendarMonth, null, Modifier.size(40.dp), tint = cs.primary) } }
         SubcomposeAsyncImage(
             model = "file:///android_asset/closures/no_bookings.webp",
             contentDescription = null,
