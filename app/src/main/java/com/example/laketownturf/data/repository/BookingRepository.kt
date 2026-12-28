@@ -1,8 +1,6 @@
 package com.example.laketownturf.data.repository
 
 import com.example.laketownturf.data.model.Booking
-import com.example.laketownturf.data.model.Player
-import com.example.laketownturf.data.model.Guest
 import com.example.laketownturf.data.model.Slot
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
@@ -15,6 +13,7 @@ import java.time.LocalDate
 class BookingRepository {
     private val db = FirebaseFirestore.getInstance()
     private val slotsCollection = db.collection("slots")
+    private val occupancy = db.collection("slot_occupancy")
     private val bookingsCollection = db.collection("bookings")
     private val waitlistsCollection = db.collection("waitlists")
 
@@ -25,7 +24,7 @@ class BookingRepository {
             val virtualSlots = schedules.mapValues { (date, schedule) -> schedule.slots(date) }
 
             var currentOverrides = mapOf<String, Slot>()
-            var currentBookings = mapOf<String, Booking>()
+            var currentBookings = mapOf<String, Slot>()
             var currentWaitlists = mapOf<String, List<String>>()
 
             // Never publish a free slot before all three initial snapshots arrive.
@@ -46,7 +45,7 @@ class BookingRepository {
                         slot.copy(
                             price = override?.price ?: slot.price,
                             isBooked = booking != null,
-                            bookedBy = booking?.uid,
+                            bookedBy = null,
                             waitlistUsers = currentWaitlists[slot.slotId].orEmpty()
                         )
                     }
@@ -69,15 +68,14 @@ class BookingRepository {
                 emitFinalSlots()
             }
 
-            // 3. Fetch Bookings
-            val bookingsReg = bookingsCollection.whereIn("date", dates).addSnapshotListener { snapshot, error ->
+            // Shared occupied times never include booking details.
+            val bookingsReg = occupancy.whereIn("date", dates).addSnapshotListener { snapshot, error ->
                 if (error != null) {
                     trySend(Result.failure(error))
                     close()
                     return@addSnapshotListener
                 }
-                currentBookings = snapshot?.toObjects(Booking::class.java)
-                    ?.filter { it.status != com.example.laketownturf.data.model.BookingStatus.CANCELLED }
+                currentBookings = snapshot?.toObjects(Slot::class.java)
                     ?.associateBy { it.slotId } ?: emptyMap()
                 bookingsReady = true
                 emitFinalSlots()
@@ -154,12 +152,12 @@ class BookingRepository {
     suspend fun reserveSlotForPayment(slotId: String, uid: String): Result<Unit> {
         return try {
             val lockRef = db.collection("locks").document(slotId)
-            val uniqueBookingRef = bookingsCollection.document("booking_$slotId")
+            val uniqueBookingRef = occupancy.document("booking_$slotId")
 
             db.runTransaction { transaction ->
                 // 1. Check if it's already booked permanently
                 val bookingSnap = transaction.get(uniqueBookingRef)
-                if (bookingSnap.exists() && bookingSnap.getString("status") != com.example.laketownturf.data.model.BookingStatus.CANCELLED) {
+                if (bookingSnap.exists()) {
                     throw Exception("This slot was just booked by someone else.")
                 }
 
@@ -210,90 +208,6 @@ class BookingRepository {
     }
 
     /**
-     * Attempts to book a slot using a Firestore transaction to prevent double-booking.
-     */
-    suspend fun bookSlot(uid: String, slot: Slot, players: List<Player>, guests: List<Guest>, totalAmount: Double, cashfreeOrderId: String, cashfreePaymentId: String, receiptToken: String): Result<Booking> {
-        return try {
-            val uniqueBookingRef = bookingsCollection.document("booking_${slot.slotId}")
-            val settingsRef = db.collection("settings").document("general")
-
-            db.runTransaction { transaction ->
-                // Check Maintenance Mode
-                val settingsSnap = transaction.get(settingsRef)
-                if (settingsSnap.exists()) {
-                    val isMaintenance = settingsSnap.getBoolean("maintenanceMode") ?: false
-                    if (isMaintenance) {
-                        // For simplicity, we just fail it if maintenance mode is true globally. 
-                        // If we wanted date-specific, we would check the date ranges here too.
-                        val start = settingsSnap.getString("maintenanceStartDate") ?: ""
-                        val end = settingsSnap.getString("maintenanceEndDate") ?: ""
-                        if (start.isBlank() || end.isBlank()) {
-                            throw Exception("Bookings are currently paused for maintenance.")
-                        } else {
-                            try {
-                                val sDate = java.time.LocalDate.parse(start)
-                                val eDate = java.time.LocalDate.parse(end)
-                                val slotDate = java.time.LocalDate.parse(slot.date)
-                                if (!slotDate.isBefore(sDate) && !slotDate.isAfter(eDate)) {
-                                    throw Exception("This date is blocked for maintenance.")
-                                }
-                            } catch (e: Exception) {
-                                // Date parsing error, assume maintenance is active
-                                throw Exception("Bookings are currently paused for maintenance.")
-                            }
-                        }
-                    }
-                }
-
-                // Double booking check
-                val bookingSnap = transaction.get(uniqueBookingRef)
-                if (bookingSnap.exists() && bookingSnap.getString("status") != com.example.laketownturf.data.model.BookingStatus.CANCELLED) {
-                    throw Exception("Slot already booked. Please choose another.")
-                }
-                
-                val booking = Booking(
-                    bookingId = uniqueBookingRef.id,
-                    uid = uid,
-                    slotId = slot.slotId,
-                    date = slot.date,
-                    startTime = slot.startTime,
-                    endTime = slot.endTime,
-                    amount = totalAmount,
-                    players = players,
-                    guests = guests,
-                    cashfreeOrderId = cashfreeOrderId,
-                    cashfreePaymentId = cashfreePaymentId,
-                    receiptVerificationToken = receiptToken
-                )
-                
-                // Create booking
-                transaction.set(uniqueBookingRef, booking)
-                
-                booking // Return the booking object
-            }.await()
-            
-            val successfulBooking = Booking(
-                bookingId = uniqueBookingRef.id,
-                uid = uid,
-                slotId = slot.slotId,
-                date = slot.date,
-                startTime = slot.startTime,
-                endTime = slot.endTime,
-                amount = totalAmount,
-                players = players,
-                guests = guests,
-                cashfreeOrderId = cashfreeOrderId,
-                cashfreePaymentId = cashfreePaymentId,
-                receiptVerificationToken = receiptToken
-            )
-            
-            Result.success(successfulBooking)
-        } catch (e: Exception) {
-            Result.failure(e)
-        }
-    }
-
-    /**
      * Observes a user's booking history, ordered by date descending in real-time.
      */
     fun getUserBookingsFlow(uid: String): Flow<Result<List<Booking>>> = callbackFlow {
@@ -301,11 +215,13 @@ class BookingRepository {
             .whereEqualTo("uid", uid)
             .addSnapshotListener { snapshot, error ->
                 if (error != null) {
-                    // Silently close on PERMISSION_DENIED (e.g. after logout)
+                    trySend(Result.failure(error))
                     close()
                     return@addSnapshotListener
                 }
-                val bookings = snapshot?.toObjects(Booking::class.java)?.sortedByDescending { it.timestamp } ?: emptyList()
+                val bookings = snapshot?.toObjects(Booking::class.java).orEmpty()
+                    .filter { it.uid == uid && uid == com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid }
+                    .sortedByDescending { it.timestamp }
                 trySend(Result.success(bookings))
             }
         awaitClose { registration.remove() }
@@ -316,6 +232,7 @@ class BookingRepository {
      */
     suspend fun cancelBooking(booking: Booking): Result<Unit> {
         return try {
+            require(booking.uid.isNotBlank() && booking.uid == com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid)
             // Ensure payment info exists
             val paymentId = booking.razorpayPaymentId
             val amount = booking.amount
@@ -336,7 +253,10 @@ class BookingRepository {
                 "paymentStatus" to if (!booking.cashfreeOrderId.isNullOrBlank()) "refund_pending" else "refunded"
             )
             
-            bookingsCollection.document(booking.bookingId).update(updates).await()
+            db.runBatch { batch ->
+                batch.update(bookingsCollection.document(booking.bookingId), updates)
+                batch.delete(occupancy.document(booking.bookingId))
+            }.await()
             
             // Notify waitlist users via Netlify function
             com.example.laketownturf.data.api.ApiClient.notifyWaitlist(

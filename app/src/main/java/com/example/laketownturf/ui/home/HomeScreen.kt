@@ -289,6 +289,7 @@ fun HomeScreen(
                                         interactive = interactive,
                                         pricing = page.pricing,
                                         slot = slot,
+                                        owned = slot.slotId in page.ownSlotIds,
                                         isPast = remember(slot.date, slot.startTime, page.minute) { slot.isPast(page.minute) },
                                         recommendation = page.recommendationReason.takeIf { slot.slotId == pick?.slotId },
                                         currentUserId = page.currentUserId,
@@ -744,6 +745,7 @@ fun SlotCard(
     pricing: Pricing,
     isPast: Boolean,
     currentUserId: String?,
+    owned: Boolean = false,
     isTogglingWaitlist: Boolean = false,
     recommendation: String? = null,
     onClick: () -> Unit,
@@ -753,7 +755,7 @@ fun SlotCard(
 
     val isUnavailable = slot.isBooked || isPast
 
-    val mine = slot.isBooked && currentUserId != null && slot.bookedBy == currentUserId
+    val mine = slot.isBooked && currentUserId != null && owned
     val waiting = currentUserId != null && currentUserId in slot.waitlistUsers
     val status = when {
         mine -> "Your booking"

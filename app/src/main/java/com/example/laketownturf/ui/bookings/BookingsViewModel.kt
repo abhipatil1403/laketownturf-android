@@ -13,6 +13,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 
 data class BookingsUiState(
     val bookings: List<Booking> = emptyList(),
@@ -32,28 +35,18 @@ class BookingsViewModel(
     val uiState: StateFlow<BookingsUiState> = _uiState.asStateFlow()
 
     init {
-        fetchUserBookings()
-    }
-
-    private fun fetchUserBookings() {
-        val uid = authRepository.currentUser?.uid
-        if (uid == null) {
-            _uiState.update { it.copy(isLoading = false, error = "User not logged in") }
-            return
-        }
-
-        _uiState.update { it.copy(isLoading = true, error = null) }
-        
         viewModelScope.launch {
-            bookingRepository.getUserBookingsFlow(uid).collect { result ->
-                result.fold(
-                    onSuccess = { bookings ->
-                        _uiState.update { it.copy(bookings = bookings, isLoading = false) }
-                    },
-                    onFailure = { e ->
-                        _uiState.update { it.copy(error = ErrorMessageHelper.getFriendlyMessage(e), isLoading = false) }
+            authRepository.observeAuthState().map { it?.uid }.distinctUntilChanged().collectLatest { uid ->
+                _uiState.value = BookingsUiState(isLoading = uid != null,
+                    deepLinkedBookingId = _uiState.value.deepLinkedBookingId)
+                if (uid == null) return@collectLatest
+                bookingRepository.getUserBookingsFlow(uid).collect { result ->
+                    if (authRepository.currentUser?.uid != uid) return@collect
+                    _uiState.update { previous ->
+                        previous.copy(bookings = result.getOrNull().orEmpty(), isLoading = false,
+                            error = result.exceptionOrNull()?.let { ErrorMessageHelper.getFriendlyMessage(it) })
                     }
-                )
+                }
             }
         }
     }
@@ -74,7 +67,7 @@ class BookingsViewModel(
 
     fun cancelBooking(booking: Booking) {
         val current = _uiState.value.bookings.find { it.bookingId == booking.bookingId }
-        if (current != booking || booking.cancellationDeadline()?.isAfter(TurfClock.now()) != true) {
+        if (booking.uid != authRepository.currentUser?.uid || current != booking || booking.cancellationDeadline()?.isAfter(TurfClock.now()) != true) {
             _uiState.update { it.copy(cancelError = "This booking can no longer be cancelled.") }
             return
         }
