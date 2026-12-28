@@ -45,8 +45,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import android.content.Intent
@@ -56,6 +54,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.LaunchedEffect
@@ -274,13 +273,20 @@ fun ProfileScreen(
 
                     if (uiState.isEditing) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            TextField(value = uiState.editName, onValueChange = viewModel::onEditNameChange,
-                                singleLine = true, textStyle = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
-                                colors = TextFieldDefaults.colors(focusedContainerColor = Color.Transparent,
-                                    unfocusedContainerColor = Color.Transparent, focusedTextColor = cs.onBackground,
-                                    unfocusedTextColor = cs.onBackground, cursorColor = cs.primary,
-                                    focusedIndicatorColor = cs.primary, unfocusedIndicatorColor = cs.outline),
-                                modifier = Modifier.weight(1f).height(48.dp).focusRequester(editFocusRequester))
+                            Column(Modifier.weight(1f).height(48.dp)) {
+                                BasicTextField(
+                                    value = uiState.editName,
+                                    onValueChange = viewModel::onEditNameChange,
+                                    singleLine = true,
+                                    textStyle = MaterialTheme.typography.headlineMedium.copy(
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = cs.onBackground,
+                                    ),
+                                    modifier = Modifier.fillMaxWidth().weight(1f).focusRequester(editFocusRequester),
+                                    cursorBrush = androidx.compose.ui.graphics.SolidColor(cs.primary),
+                                )
+                                Box(Modifier.fillMaxWidth().height(2.dp).background(cs.primary))
+                            }
                             Row(Modifier.width(72.dp), verticalAlignment = Alignment.CenterVertically) {
                                 IconButton(onClick = viewModel::cancelEditing, enabled = !uiState.isSaving,
                                     modifier = Modifier.size(36.dp)) { Icon(Icons.Filled.Close, "Cancel name edit", tint = cs.onSurfaceVariant) }
