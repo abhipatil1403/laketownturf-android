@@ -43,7 +43,7 @@ data class HomeUiState(
     val minute: java.time.LocalDateTime = TurfClock.minutes.value,
     val selectedDate: LocalDate = minute.toLocalDate(),
     val slots: List<Slot> = emptyList(),
-    val isLoading: Boolean = false,
+    val isLoading: Boolean = true,
     val isBooking: Boolean = false,
     val bookingSuccess: Boolean = false,
     val error: String? = null,
@@ -180,7 +180,7 @@ class HomeViewModel(
         viewModelScope.launch {
             settingsRepository.observeSettings().collect { settings ->
                 val selected = _uiState.value.selectedDate
-                val changed = currentSettings?.scheduleFor(selected) != settings.scheduleFor(selected) || currentSettings?.isClosed(selected) != settings.isClosed(selected)
+                val changed = currentSettings?.isMaintenanceActiveForDate(selected) != settings.isMaintenanceActiveForDate(selected) || currentSettings?.scheduleFor(selected) != settings.scheduleFor(selected) || currentSettings?.isClosed(selected) != settings.isClosed(selected)
                 currentSettings = settings
                 _uiState.update { currentState ->
                     val isMaintenance = settings.isMaintenanceActiveForDate(currentState.selectedDate)
@@ -240,14 +240,11 @@ class HomeViewModel(
     private fun fetchSlotsForDate(date: LocalDate) {
         val dateStr = date.format(DateTimeFormatter.ISO_LOCAL_DATE)
         fetchJob?.cancel()
-        // Keep the current slot geometry while the new date loads. HomeScreen shows a
-        // small progress bar over the existing list, avoiding a full shimmer flash.
-        _uiState.update { it.copy(isLoading = true, selectedDate = date, error = null, recommendedSlot = null, recommendationReason = null) }
-
-        if (currentSettings == null || currentSettings?.isClosed(date) == true) {
-            _uiState.update { it.copy(isLoading = currentSettings == null) }
-            return
-        }
+        val settings = currentSettings
+        val closed = settings?.isClosed(date) == true || settings?.isMaintenanceActiveForDate(date) == true
+        _uiState.update { it.copy(isLoading = !closed, slots = emptyList(), selectedDate = date,
+            error = null, recommendedSlot = null, recommendationReason = null) }
+        if (settings == null || closed) return
         fetchJob = viewModelScope.launch {
             bookingRepository.getSlotsForDateFlow(dateStr, currentSettings?.scheduleFor(date) ?: return@launch).collect { result ->
                 if (_uiState.value.selectedDate != date) return@collect

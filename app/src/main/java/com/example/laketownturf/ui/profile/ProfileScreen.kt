@@ -55,6 +55,10 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.activity.compose.BackHandler
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.LaunchedEffect
@@ -271,48 +275,41 @@ fun ProfileScreen(
                         )
                     }
 
-                    if (uiState.isEditing) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f).height(48.dp)) {
+                    val nameStyle = MaterialTheme.typography.headlineMedium.copy(
+                        fontWeight = FontWeight.ExtraBold, color = cs.onBackground
+                    )
+                    BackHandler(uiState.isEditing && !uiState.isSaving) { viewModel.cancelEditing() }
+                    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.weight(1f, fill = uiState.isEditing).padding(vertical = 5.dp)) {
+                            if (uiState.isEditing) {
                                 BasicTextField(
                                     value = uiState.editName,
                                     onValueChange = viewModel::onEditNameChange,
+                                    readOnly = uiState.isSaving,
                                     singleLine = true,
-                                    textStyle = MaterialTheme.typography.headlineMedium.copy(
-                                        fontWeight = FontWeight.ExtraBold,
-                                        color = cs.onBackground,
-                                    ),
-                                    modifier = Modifier.fillMaxWidth().weight(1f).focusRequester(editFocusRequester),
+                                    textStyle = nameStyle,
                                     cursorBrush = androidx.compose.ui.graphics.SolidColor(cs.primary),
+                                    modifier = Modifier.fillMaxWidth().focusRequester(editFocusRequester).drawBehind {
+                                        val y = size.height + 2.dp.toPx()
+                                        drawLine(cs.primary, Offset(0f, y), Offset(size.width, y), 1.5.dp.toPx())
+                                    }
                                 )
-                                Box(Modifier.fillMaxWidth().height(2.dp).background(cs.primary))
-                            }
-                            Row(Modifier.width(72.dp), verticalAlignment = Alignment.CenterVertically) {
-                                IconButton(onClick = viewModel::cancelEditing, enabled = !uiState.isSaving,
-                                    modifier = Modifier.size(36.dp)) { Icon(Icons.Filled.Close, "Cancel name edit", tint = cs.onSurfaceVariant) }
-                                IconButton(onClick = viewModel::saveName, enabled = !uiState.isSaving,
-                                    modifier = Modifier.size(36.dp)) { Icon(Icons.Filled.Check, "Save name", tint = cs.primary) }
+                            } else {
+                                Text(user.name, style = nameStyle, maxLines = 1, softWrap = false,
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                             }
                         }
-                    } else {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                modifier = Modifier.weight(1f),
-                                maxLines = 1,
-                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                                text = user.name,
-                                style = MaterialTheme.typography.headlineMedium,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = cs.onBackground,
-                            )
-                            Box(Modifier.width(72.dp), contentAlignment = Alignment.CenterStart) {
-                                IconButton(onClick = viewModel::startEditing, modifier = Modifier.size(36.dp)) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.Edit,
-                                        contentDescription = "Edit name",
-                                        tint = cs.onSurfaceVariant,
-                                        modifier = Modifier.size(20.dp),
-                                    )
+                        Row(Modifier.width(72.dp), verticalAlignment = Alignment.CenterVertically) {
+                            if (uiState.isEditing) {
+                                IconButton(viewModel::cancelEditing, Modifier.size(36.dp), enabled = !uiState.isSaving) {
+                                    Icon(Icons.Filled.Close, "Cancel name edit", Modifier.size(20.dp))
+                                }
+                                IconButton(viewModel::saveName, Modifier.size(36.dp), enabled = !uiState.isSaving && uiState.editName.isNotBlank()) {
+                                    Icon(Icons.Filled.Check, "Save name", Modifier.size(20.dp), tint = cs.primary)
+                                }
+                            } else {
+                                IconButton(viewModel::startEditing, Modifier.size(36.dp)) {
+                                    Icon(Icons.Outlined.Edit, "Edit name", Modifier.size(20.dp), tint = cs.onSurfaceVariant)
                                 }
                             }
                         }
@@ -456,30 +453,15 @@ fun ProfileScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(16.dp),
+                            .padding(horizontal = 20.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(
-                            imageVector = if (user.maintenanceCleared)
-                                Icons.Outlined.CheckCircle else Icons.Outlined.ErrorOutline,
-                            contentDescription = null,
-                            tint = if (user.maintenanceCleared) cs.primary else MaterialTheme.colorScheme.error,
-                            modifier = Modifier.size(24.dp),
-                        )
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Maintenance",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = cs.onSurfaceVariant,
-                            )
-                            Text(
-                                text = if (user.maintenanceCleared) "Cleared" else "Pending",
-                                style = MaterialTheme.typography.bodyLarge,
-                                fontWeight = FontWeight.Medium,
-                                color = cs.onSurface,
-                            )
+                        Box(Modifier.size(48.dp).background(cs.primary.copy(alpha = .1f), CircleShape),
+                            contentAlignment = Alignment.Center) {
+                            Icon(if (user.maintenanceCleared) Icons.Outlined.CheckCircle else Icons.Outlined.ErrorOutline, null, Modifier.size(24.dp), tint = cs.primary)
                         }
+                        Spacer(Modifier.width(16.dp))
+                        Text("Maintenance", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                         Box(
                             modifier = Modifier
                                 .background(

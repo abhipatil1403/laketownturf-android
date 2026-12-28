@@ -3,7 +3,11 @@ package com.example.laketownturf.ui.bookings
 import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -44,13 +48,6 @@ fun BookingsScreen(
     if (openReceipt) uiState.bookings.firstOrNull { it.bookingId == deepLinkBookingId?.removePrefix("receipt:") && it.canIssueReceipt() }
         ?.let { ReceiptPreview(it) { openReceipt = false } }
     LaunchedEffect(deepLinkBookingId) { deepLinkBookingId?.let { viewModel.handleDeepLink(it.removePrefix("receipt:")) } }
-    LaunchedEffect(uiState.deepLinkedBookingId, uiState.bookings) {
-        val id = uiState.deepLinkedBookingId
-        if (id != null && uiState.bookings.isNotEmpty()) {
-            val index = uiState.bookings.indexOfFirst { it.bookingId == id }
-            if (index >= 0) { listState.animateScrollToItem(index); viewModel.clearDeepLinkedBooking() }
-        }
-    }
     val application = androidx.compose.ui.platform.LocalContext.current.applicationContext
     LaunchedEffect(application) { com.example.laketownturf.utils.PdfReceiptGenerator.warmTemplate(application) }
     LaunchedEffect(uiState.error) { uiState.error?.let { snackbarHostState.showSnackbar("Error: $it") } }
@@ -58,7 +55,7 @@ fun BookingsScreen(
 
     Scaffold(snackbarHost = { SnackbarHost(snackbarHostState) }, containerColor = cs.background,
         contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0)) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp, vertical = 12.dp)) {
+        Column(Modifier.fillMaxSize().padding(padding).padding(start = 16.dp, end = 16.dp, top = 10.dp)) {
             var selectedFilter by rememberSaveable { mutableStateOf("Upcoming") }
             when {
                 uiState.isLoading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = cs.primary) }
@@ -67,40 +64,45 @@ fun BookingsScreen(
                     val ordered = remember(uiState.bookings) { uiState.bookings.sortedWith(compareBy<Booking> {
                         runCatching { LocalDate.parse(it.date).atTime(LocalTime.parse(it.startTime)) }.getOrDefault(LocalDateTime.MAX)
                     }.thenBy { it.timestamp }) }
-                    val completed = ordered.filter { booking ->
-                        booking.status == BookingStatus.COMPLETED ||
-                            (booking.status == BookingStatus.CONFIRMED && runCatching {
-                                LocalDate.parse(booking.date).atTime(LocalTime.parse(booking.endTime)) < TurfClock.now()
-                            }.getOrDefault(false))
-                    }
-                    val cancelled = ordered.filter { it.status == BookingStatus.CANCELLED }
-                    val upcoming = ordered.filterNot { it in completed || it in cancelled }
-                    val filtered = when (selectedFilter) {
-                        "Completed" -> completed
-                        "Cancelled" -> cancelled
-                        else -> upcoming
-                    }
-                    BookingFilterRow(selectedFilter) { selectedFilter = it }
-                    val now = TurfClock.now()
-                    val next = upcoming.firstOrNull { it.status != BookingStatus.CANCELLED && it.status != BookingStatus.COMPLETED &&
-                        runCatching { LocalDate.parse(it.date).atTime(LocalTime.parse(it.startTime)) >= now }.getOrDefault(false) }
-                    val displayed = filtered.filterNot { selectedFilter == "Upcoming" && it.bookingId == next?.bookingId }
-                    LazyColumn(state = listState, contentPadding = PaddingValues(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        if (selectedFilter == "Upcoming" && next != null) {
-                            item(key = "next-heading") { BookingSectionHeader("Next booking") }
-                            item(key = "next-${next.bookingId}") { BookingCard(next, uiState.isCancelling, true, viewModel::cancelBooking, onBookAgain) }
-                        }
-                        if (displayed.isEmpty()) {
-                            item(key = "empty-filter") { Text("No ${selectedFilter.lowercase()} bookings", Modifier.fillMaxWidth().padding(24.dp), textAlign = TextAlign.Center, color = cs.onSurfaceVariant) }
-                        }
-                        var previousGroup: String? = null
-                        displayed.forEach { booking ->
-                            val group = bookingGroupLabel(booking, now.toLocalDate())
-                            if (group != previousGroup) {
-                                item(key = "group-$group") { BookingSectionHeader(group) }
-                                previousGroup = group
+                    val now by TurfClock.minutes.collectAsState()
+                    val groups = remember(ordered, now) { ordered.groupBy { it.filterName(now) } }
+                    val filtered = groups[selectedFilter].orEmpty()
+                    val tickets = if (selectedFilter == "Upcoming") filtered else filtered.asReversed()
+                    val link = uiState.deepLinkedBookingId
+                    LaunchedEffect(link, selectedFilter, tickets) {
+                        if (link != null) {
+                            val target = ordered.find { it.bookingId == link } ?: return@LaunchedEffect
+                            selectedFilter = target.filterName(now)
+                            val index = tickets.indexOfFirst { it.bookingId == link }
+                            if (index >= 0) {
+                                listState.scrollToItem(index)
+                                viewModel.clearDeepLinkedBooking()
                             }
-                            item(key = booking.bookingId) { BookingCard(booking, uiState.isCancelling, false, viewModel::cancelBooking, onBookAgain) }
+                        }
+                    }
+                    BookingFilterRow(selectedFilter) {
+                        if (selectedFilter != it) {
+                            listState.requestScrollToItem(0)
+                            selectedFilter = it
+                        }
+                    }
+                    val next = tickets.indexOfFirst { it.startAt()?.isAfter(now) == true }
+                    fun heading(index: Int): String? {
+                        if (selectedFilter != "Upcoming" || index < 0) return null
+                        return if (index == next) "Next booking" else bookingGroupLabel(tickets[index], now.toLocalDate())
+                    }
+                    LazyColumn(state = listState, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        if (tickets.isEmpty()) item {
+                            Text("No ${selectedFilter.lowercase()} bookings", Modifier.fillMaxWidth().padding(24.dp),
+                                textAlign = TextAlign.Center, color = cs.onSurfaceVariant)
+                        }
+                        itemsIndexed(tickets, key = { _, ticket -> ticket.bookingId }) { index, ticket ->
+                            Column {
+                                val label = heading(index)
+                                if (label != null && label != heading(index - 1)) BookingSectionHeader(label)
+                                BookingCard(ticket, uiState.isCancelling, label == "Next booking",
+                                    viewModel::cancelBooking, onBookAgain)
+                            }
                         }
                     }
                 }
@@ -112,30 +114,32 @@ fun BookingsScreen(
 @Composable
 private fun BookingSectionHeader(label: String) {
     Text(label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
-        color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.padding(top = 4.dp, bottom = 2.dp))
+        color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp))
 }
 
 @Composable
 private fun BookingFilterRow(selected: String, onSelected: (String) -> Unit) {
     val cs = MaterialTheme.colorScheme
     Row(
-        Modifier.fillMaxWidth().padding(bottom = 10.dp).background(cs.surface, RoundedCornerShape(18.dp)).padding(3.dp),
+        Modifier.fillMaxWidth().selectableGroup().padding(bottom = 10.dp).background(cs.surface, RoundedCornerShape(18.dp)).padding(3.dp),
         horizontalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         listOf("Upcoming", "Completed", "Cancelled").forEach { label ->
             val active = label == selected
             Box(
-                Modifier.weight(1f).height(44.dp).background(if (active) cs.primary.copy(alpha = 0.14f) else Color.Transparent, RoundedCornerShape(15.dp))
-                    .clickable { onSelected(label) },
+                Modifier.weight(1f).heightIn(min = 48.dp).background(if (active) cs.primary.copy(alpha = 0.14f) else Color.Transparent, RoundedCornerShape(15.dp))
+                    .selectable(selected = active, role = Role.Tab, indication = null,
+                        interactionSource = remember { MutableInteractionSource() }) { onSelected(label) },
                 contentAlignment = Alignment.Center
             ) {
-                Text(label, style = MaterialTheme.typography.labelLarge, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                Text(label, textAlign = TextAlign.Center, style = MaterialTheme.typography.labelLarge, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
                     color = if (active) cs.primary else cs.onSurfaceVariant)
             }
         }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun BookingCard(booking: Booking, isCancelling: Boolean, featured: Boolean = false,
     onCancel: (Booking) -> Unit, onBookAgain: (Booking) -> Unit = {}) {
@@ -146,12 +150,12 @@ fun BookingCard(booking: Booking, isCancelling: Boolean, featured: Boolean = fal
     val deadline = remember(booking) { booking.cancellationDeadline() }
     val now = if (deadline != null) second else minute
     val canCancel = deadline?.isAfter(now) == true
-    val timeRemaining = if (canCancel && deadline != null) formatCountdown(Duration.between(now, deadline)) else ""
+    val timeRemaining = if (canCancel) formatCountdown(Duration.between(now, deadline)) else ""
     val parsedDate = runCatching { LocalDate.parse(booking.date) }.getOrNull()
     val isCancelled = booking.status == BookingStatus.CANCELLED
     val isConfirmed = booking.status == BookingStatus.CONFIRMED
-    val statusColor = when { isCancelled -> cs.error; isConfirmed -> cs.primary; liveStatus == "ENDED" -> cs.onSurfaceVariant; else -> cs.secondary }
-    val statusLabel = when (liveStatus) { "IN PLAY" -> "In play"; "ENDED" -> "Completed"; "CANCELLED" -> "Cancelled"; "PENDING" -> "Pending"; else -> "Confirmed" }
+    val statusColor = when { isCancelled -> cs.error; liveStatus in listOf("ENDED", "COMPLETED") -> cs.onSurfaceVariant; isConfirmed -> cs.primary; else -> cs.secondary }
+    val statusLabel = when (liveStatus) { "IN PLAY" -> "In play"; "ENDED", "COMPLETED" -> "Completed"; "CANCELLED" -> "Cancelled"; "PENDING" -> "Pending"; else -> "Confirmed" }
     var showCancelDialog by remember { mutableStateOf(false) }
     LaunchedEffect(canCancel) { if (!canCancel) showCancelDialog = false }
     if (showCancelDialog && canCancel) AlertDialog(onDismissRequest = { if (!isCancelling) showCancelDialog = false },
@@ -160,14 +164,14 @@ fun BookingCard(booking: Booking, isCancelling: Boolean, featured: Boolean = fal
         dismissButton = { TextButton(onClick = { showCancelDialog = false }, enabled = !isCancelling) { Text("Keep booking") } },
         containerColor = cs.surface, titleContentColor = cs.onSurface, textContentColor = cs.onSurfaceVariant)
 
-    val shape = RoundedCornerShape(22.dp)
+    val shape = MaterialTheme.shapes.large
     Card(Modifier.fillMaxWidth(), shape = shape,
         colors = CardDefaults.cardColors(containerColor = if (featured) cs.primary.copy(alpha = 0.06f) else cs.surface),
         border = if (featured) androidx.compose.foundation.BorderStroke(1.dp, cs.primary.copy(alpha = 0.25f)) else null,
         elevation = CardDefaults.cardElevation(0.dp)) {
         Column(Modifier.padding(14.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                if (parsedDate != null) BookingDateBlock(parsedDate) else Text(booking.date, Modifier.width(54.dp), style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
+                if (parsedDate != null) BookingDateBlock(parsedDate) else Text(booking.date, Modifier.width(54.dp), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
                 Box(Modifier.padding(horizontal = 14.dp).height(82.dp).width(1.dp).background(cs.outlineVariant.copy(alpha = 0.7f)))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Text("${TimeUtils.formatTime12hr(booking.startTime)} – ${TimeUtils.formatTime12hr(booking.endTime)}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = cs.onSurface)
@@ -181,8 +185,8 @@ fun BookingCard(booking: Booking, isCancelling: Boolean, featured: Boolean = fal
             Spacer(Modifier.height(10.dp))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Icon(if (isConfirmed) Icons.Outlined.CheckCircle else if (isCancelled) Icons.Outlined.ErrorOutline else Icons.Outlined.Schedule, null, Modifier.size(17.dp), tint = statusColor)
-                Text(statusLabel, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Medium, color = statusColor)
-                Text("· ${booking.paymentStatus.replaceFirstChar { it.uppercase() }}", style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
+                Text(statusLabel, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Medium, color = statusColor)
+                Text("· ${booking.paymentStatus.replace('_', ' ').replaceFirstChar { it.uppercase() }}", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
             }
             if (isCancelled && !booking.cancellationReason.isNullOrBlank()) {
                 Spacer(Modifier.height(8.dp)); Text("Cancellation reason: ${booking.cancellationReason}", style = MaterialTheme.typography.bodySmall, color = cs.error)
@@ -193,7 +197,7 @@ fun BookingCard(booking: Booking, isCancelling: Boolean, featured: Boolean = fal
             var preview by rememberSaveable(booking.bookingId) { mutableStateOf(false) }
             if (preview && hasReceipt) ReceiptPreview(booking) { preview = false }
             HorizontalDivider(Modifier.padding(top = 10.dp), color = cs.outlineVariant.copy(alpha = 0.6f))
-            Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+            FlowRow(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
                 if (hasReceipt) BookingActionButton(Icons.Outlined.Description, "Receipt") { preview = true }
                 if (canShare) BookingActionButton(Icons.Default.Share, "Share") {
                     val date = runCatching { LocalDate.parse(booking.date).format(DateTimeFormatter.ofPattern("d MMM yyyy")) }.getOrDefault(booking.date)
@@ -205,7 +209,7 @@ fun BookingCard(booking: Booking, isCancelling: Boolean, featured: Boolean = fal
             }
             if (canCancel) Row(Modifier.fillMaxWidth().padding(top = 7.dp).background(cs.error.copy(alpha = 0.06f), RoundedCornerShape(12.dp)).padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Outlined.Schedule, null, Modifier.size(16.dp), tint = cs.error)
-                Column(Modifier.weight(1f).padding(start = 7.dp)) { Text("Cancellation closes in", style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant); Text(timeRemaining, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Medium, color = cs.error) }
+                Column(Modifier.weight(1f).padding(start = 7.dp)) { Text("Cancellation closes in", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant); Text(timeRemaining, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Medium, color = cs.error) }
                 TextButton(onClick = { showCancelDialog = true }, contentPadding = PaddingValues(horizontal = 8.dp)) { Text("Cancel booking", color = cs.error, style = MaterialTheme.typography.labelLarge) }
             }
         }
@@ -216,20 +220,20 @@ fun BookingCard(booking: Booking, isCancelling: Boolean, featured: Boolean = fal
 private fun BookingDateBlock(date: LocalDate) {
     val cs = MaterialTheme.colorScheme
     Column(Modifier.width(54.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(date.format(DateTimeFormatter.ofPattern("MMM", Locale.ENGLISH)).uppercase(), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = cs.primary)
+        Text(date.format(DateTimeFormatter.ofPattern("MMM", Locale.ENGLISH)).uppercase(), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, color = cs.primary)
         Text(date.dayOfMonth.toString(), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold, color = cs.onSurface)
-        Text(date.format(DateTimeFormatter.ofPattern("EEE", Locale.ENGLISH)).uppercase(), style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
-        if (date.year != LocalDate.now(TurfClock.zone).year) Text(date.year.toString(), style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
+        Text(date.format(DateTimeFormatter.ofPattern("EEE", Locale.ENGLISH)).uppercase(), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+        if (date.year != LocalDate.now(TurfClock.zone).year) Text(date.year.toString(), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
     }
 }
 
 @Composable
 private fun BookingActionButton(icon: ImageVector, label: String, onClick: () -> Unit) {
-    TextButton(onClick = onClick, modifier = Modifier.heightIn(min = 48.dp), contentPadding = PaddingValues(horizontal = 8.dp)) { Icon(icon, label, Modifier.size(18.dp)); Spacer(Modifier.width(5.dp)); Text(label, style = MaterialTheme.typography.labelMedium) }
+    TextButton(onClick = onClick, modifier = Modifier.heightIn(min = 48.dp), contentPadding = PaddingValues(horizontal = 4.dp)) { Icon(icon, null, Modifier.size(18.dp)); Spacer(Modifier.width(5.dp)); Text(label, style = MaterialTheme.typography.labelLarge) }
 }
 
 private fun durationLabel(booking: Booking): String {
-    val minutes = runCatching { val start = LocalTime.parse(booking.startTime); var end = LocalTime.parse(booking.endTime); if (end < start) end = end.plusHours(24); Duration.between(start, end).toMinutes() }.getOrDefault(0L)
+    val minutes = runCatching { val start = LocalTime.parse(booking.startTime); val end = LocalTime.parse(booking.endTime); (Duration.between(start, end).toMinutes() + 1440) % 1440 }.getOrDefault(0L)
     return if (minutes > 0 && minutes % 60 == 0L) "${minutes / 60} hr session" else "$minutes min session"
 }
 
@@ -238,16 +242,24 @@ private fun formatCountdown(duration: Duration): String {
     return if (days > 0) "${days}d ${hours}h ${minutes.toString().padStart(2, '0')}m ${remaining.toString().padStart(2, '0')}s" else if (hours > 0) "${hours}h ${minutes.toString().padStart(2, '0')}m ${remaining.toString().padStart(2, '0')}s" else "${minutes}m ${remaining.toString().padStart(2, '0')}s"
 }
 
+private fun Booking.startAt() = runCatching { LocalDate.parse(date).atTime(LocalTime.parse(startTime)) }.getOrNull()
+
+private fun Booking.filterName(now: LocalDateTime): String {
+    if (status == BookingStatus.CANCELLED) return "Cancelled"
+    if (status == BookingStatus.COMPLETED || liveStatus(now) == "ENDED") return "Completed"
+    return "Upcoming"
+}
+
 private fun bookingGroupLabel(booking: Booking, today: LocalDate): String {
-    val date = runCatching { LocalDate.parse(booking.date) }.getOrNull() ?: return "Other bookings"
-    if (booking.status == BookingStatus.CANCELLED) return "Cancelled bookings"
-    if (booking.status == BookingStatus.COMPLETED || date < today) return "Past bookings"
-    val days = java.time.temporal.ChronoUnit.DAYS.between(today, date)
+    val date = booking.startAt()?.toLocalDate() ?: return "Other bookings"
+    val monday = today.minusDays(today.dayOfWeek.value - 1L)
     return when {
-        days == 0L -> "Later today"
-        days == 1L -> "Tomorrow"
-        days <= 7L -> "Later this week"
-        days <= 30L -> "Later this month"
+        date < today -> "Earlier"
+        date == today -> "Today"
+        date == today.plusDays(1) -> "Tomorrow"
+        date < monday.plusWeeks(1) -> "Later this week"
+        date < monday.plusWeeks(2) -> "Next week"
+        YearMonth.from(date) == YearMonth.from(today) -> "Later this month"
         else -> date.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH))
     }
 }

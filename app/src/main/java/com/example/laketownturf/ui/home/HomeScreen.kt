@@ -1,6 +1,11 @@
 package com.example.laketownturf.ui.home
 
 import android.app.Activity
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.tween
 import com.example.laketownturf.utils.PaymentManager
 
 import androidx.compose.foundation.background
@@ -211,10 +216,6 @@ fun HomeScreen(
         containerColor = cs.background,
         contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
     ) { padding ->
-        val pick = uiState.recommendedSlot?.takeIf { uiState.recommendationReason != null }
-        val ordered = remember(uiState.slots, pick?.slotId) {
-            uiState.slots.sortedByDescending { it.slotId == pick?.slotId }
-        }
         val minute = uiState.minute
         Column(Modifier.fillMaxSize().padding(padding)) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
@@ -223,60 +224,84 @@ fun HomeScreen(
                 Spacer(Modifier.height(10.dp))
                 DateSelector(minute.toLocalDate(), uiState.selectedDate, viewModel::onDateSelected)
             }
-            val listState = remember(uiState.selectedDate) { androidx.compose.foundation.lazy.LazyListState() }
-            // The recommendation is calculated after slots arrive. If the list kept a
-            // previous scroll offset, moving that slot to index 0 would put it above
-            // the viewport. Return to the top when a recommendation is ready/changes.
-            LaunchedEffect(pick?.slotId) {
-                if (pick != null) listState.scrollToItem(0)
+            // Change the entire dated page together once availability, pricing and waitlists agree.
+            var lastReady by remember { mutableStateOf<HomeUiState?>(null) }
+            SideEffect { if (!uiState.isLoading) lastReady = uiState }
+            val target = if (uiState.isLoading) lastReady ?: uiState else uiState
+            var waiting by remember(uiState.selectedDate, uiState.isLoading) { mutableStateOf(false) }
+            LaunchedEffect(uiState.selectedDate, uiState.isLoading) {
+                if (uiState.isLoading) {
+                    kotlinx.coroutines.delay(250)
+                    waiting = true
+                }
             }
-            LazyColumn(
-                state = listState,
-                modifier = Modifier.fillMaxWidth().weight(1f),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                when {
-                    uiState.isLoading && uiState.slots.isEmpty() -> items(3) {
-                        com.example.laketownturf.ui.components.ShimmerBox(height = 84.dp)
+            Box(Modifier.fillMaxWidth().weight(1f)) {
+                AnimatedContent(
+                    targetState = target,
+                    contentKey = { it.selectedDate },
+                    transitionSpec = {
+                        fadeIn(tween(170)) togetherWith fadeOut(tween(150))
+                    },
+                    label = "Slot date"
+                ) { page ->
+                    val interactive = !uiState.isLoading && page.selectedDate == uiState.selectedDate
+                    val pick = page.recommendedSlot?.takeIf { page.recommendationReason != null }
+                    val ordered = remember(page.slots, pick?.slotId) {
+                        page.slots.sortedByDescending { it.slotId == pick?.slotId }
                     }
-                    uiState.isMaintenanceActive -> item {
-                        TurfBreak(uiState, viewModel::onDateSelected)
+                    val listState = remember { androidx.compose.foundation.lazy.LazyListState() }
+                    // The recommendation is calculated after slots arrive. If the list kept a
+                    // previous scroll offset, moving that slot to index 0 would put it above
+                    // the viewport. Return to the top when a recommendation is ready/changes.
+                    LaunchedEffect(pick?.slotId) {
+                        if (pick != null) listState.scrollToItem(0)
                     }
-                    uiState.slots.isEmpty() -> item {
-                        Surface(shape = MaterialTheme.shapes.large, color = cs.surface) {
-                            Text("No slots available. Try another day.", Modifier.fillMaxWidth().padding(20.dp),
-                                style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
-                        }
-                    }
-                    else -> {
-                        if (uiState.isLoading) {
-                            item(key = "slots-refreshing") {
-                                LinearProgressIndicator(Modifier.fillMaxWidth(), color = cs.primary, trackColor = cs.primary.copy(alpha = 0.12f))
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        when {
+                            page.isLoading && page.slots.isEmpty() -> items(3) {
+                                com.example.laketownturf.ui.components.ShimmerBox(height = 84.dp)
                             }
-                        }
-                        uiState.calendar.dateOverrides[uiState.selectedDate.toString()]?.let { special ->
-                            item {
-                                Surface(shape = MaterialTheme.shapes.large, color = cs.primaryContainer) {
-                                    Text(special.message.ifBlank { "Special timings for this date" },
-                                        Modifier.fillMaxWidth().padding(16.dp), color = cs.onPrimaryContainer)
+                            page.isMaintenanceActive -> item {
+                                TurfBreak(page, viewModel::onDateSelected)
+                            }
+                            page.slots.isEmpty() -> item {
+                                Surface(shape = MaterialTheme.shapes.large, color = cs.surface) {
+                                    Text("No slots available. Try another day.", Modifier.fillMaxWidth().padding(20.dp),
+                                        style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
+                                }
+                            }
+                            else -> {
+                                page.calendar.dateOverrides[page.selectedDate.toString()]?.let { special ->
+                                    item {
+                                        Surface(shape = MaterialTheme.shapes.large, color = cs.primaryContainer) {
+                                            Text(special.message.ifBlank { "Special timings for this date" },
+                                                Modifier.fillMaxWidth().padding(16.dp), color = cs.onPrimaryContainer)
+                                        }
+                                    }
+                                }
+                                items(ordered, key = { it.slotId }) { slot ->
+                                    SlotCard(
+                                        interactive = interactive,
+                                        pricing = page.pricing,
+                                        slot = slot,
+                                        isPast = remember(slot.date, slot.startTime, page.minute) { slot.isPast(page.minute) },
+                                        recommendation = page.recommendationReason.takeIf { slot.slotId == pick?.slotId },
+                                        currentUserId = page.currentUserId,
+                                        isTogglingWaitlist = page.togglingWaitlistForSlotId == slot.slotId,
+                                        onClick = { if (!slot.isBooked) selectedSlotToBook = slot },
+                                        onToggleWaitlist = { viewModel.toggleWaitlist(slot) }
+                                    )
                                 }
                             }
                         }
-                        items(ordered, key = { it.slotId }) { slot ->
-                            SlotCard(
-                                pricing = uiState.pricing,
-                                slot = slot,
-                                isPast = remember(slot.date, slot.startTime, minute) { slot.isPast(minute) },
-                                recommendation = uiState.recommendationReason.takeIf { slot.slotId == pick?.slotId },
-                                currentUserId = uiState.currentUserId,
-                                isTogglingWaitlist = uiState.togglingWaitlistForSlotId == slot.slotId,
-                                onClick = { if (!slot.isBooked) selectedSlotToBook = slot },
-                                onToggleWaitlist = { viewModel.toggleWaitlist(slot) }
-                            )
-                        }
                     }
                 }
+                if (waiting && lastReady != null) LinearProgressIndicator(Modifier.fillMaxWidth())
             }
         }
     }
@@ -713,6 +738,7 @@ fun DateSelector(
 
 @Composable
 fun SlotCard(
+    interactive: Boolean = true,
     slot: Slot,
     pricing: Pricing,
     isPast: Boolean,
@@ -742,7 +768,7 @@ fun SlotCard(
     ) else Modifier
     Surface(
         modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large)
-            .clickable(enabled = !isUnavailable, onClick = onClick),
+            .clickable(enabled = interactive && !isUnavailable, onClick = onClick),
         shape = MaterialTheme.shapes.large,
         color = cs.surface,
         border = if (featured) null else androidx.compose.foundation.BorderStroke(1.dp, cs.outline)
@@ -775,6 +801,7 @@ fun SlotCard(
                 if (!isUnavailable) {
                     val context = LocalContext.current
                     IconButton(
+                        enabled = interactive,
                         onClick = {
                             val shareIntent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
                                 type = "text/plain"
@@ -788,12 +815,12 @@ fun SlotCard(
                     ) {
                         Icon(Icons.Default.Send, "Share slot", Modifier.size(20.dp), tint = if (featured) ink else cs.onSurfaceVariant)
                     }
-                    Button(onClick = onClick, shape = MaterialTheme.shapes.medium,
+                    Button(onClick = onClick, enabled = interactive, shape = MaterialTheme.shapes.medium,
                         colors = if (featured) ButtonDefaults.buttonColors(containerColor = PrimaryGreen,
                             contentColor = TextOnPrimary) else ButtonDefaults.buttonColors()) { Text("Book") }
                 } else if (!mine && !isPast) {
-                    OutlinedButton(onClick = onToggleWaitlist,
-                        enabled = currentUserId != null && !isTogglingWaitlist,
+                    OutlinedButton(onClick = { if (interactive) onToggleWaitlist() },
+                        enabled = interactive && currentUserId != null && !isTogglingWaitlist,
                         shape = MaterialTheme.shapes.medium) {
                         if (isTogglingWaitlist) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
                         else Icon(if (waiting) Icons.Default.NotificationsActive else Icons.Default.Notifications,

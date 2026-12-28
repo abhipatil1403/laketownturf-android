@@ -4,19 +4,19 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
+import com.example.laketownturf.ui.components.LTTButton
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -41,23 +41,26 @@ import kotlinx.coroutines.launch
 @Composable
 fun FeedbackScreen(onNavigateBack: () -> Unit) {
     val categories = listOf("Suggestion", "Issue", "Booking", "Other")
-    var category by remember { mutableStateOf(categories.first()) }
-    var message by remember { mutableStateOf("") }
+    var category by rememberSaveable { mutableStateOf(categories.first()) }
+    var message by rememberSaveable { mutableStateOf("") }
     var sending by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val repository = remember { FeedbackRepository() }
 
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
-                title = { Text(androidx.compose.ui.res.stringResource(com.example.laketownturf.R.string.feedback)) },
+                title = { Text(androidx.compose.ui.res.stringResource(com.example.laketownturf.R.string.feedback), fontWeight = FontWeight.Bold) },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
                 navigationIcon = { IconButton(onClick = onNavigateBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } }
             )
         }
     ) { padding ->
         Column(
-            modifier = Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(20.dp),
+            modifier = Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Text("Help us improve Lake Town Turf. Your feedback goes directly to the admin team.", color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -69,8 +72,9 @@ fun FeedbackScreen(onNavigateBack: () -> Unit) {
             ) {
                 categories.forEach { item ->
                     FilterChip(
+                        enabled = !sending,
                         selected = category == item,
-                        onClick = { category = item },
+                        onClick = { category = item; result = null },
                         label = { Text(item) },
                     )
                 }
@@ -82,11 +86,16 @@ fun FeedbackScreen(onNavigateBack: () -> Unit) {
                 label = { Text("Your feedback") },
                 placeholder = { Text("Tell us what happened or what could be better…") },
                 minLines = 5,
+                shape = MaterialTheme.shapes.medium,
+                readOnly = sending,
                 supportingText = { Text("${message.length}/2000") },
             )
             result?.let { Text(it, color = if (it.startsWith("Thanks")) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error) }
-            Button(
+            LTTButton(
+                text = if (sending) "Sending…" else "Send feedback",
+                isLoading = sending,
                 onClick = {
+                    focus.clearFocus()
                     sending = true
                     result = null
                     scope.launch {
@@ -107,15 +116,7 @@ fun FeedbackScreen(onNavigateBack: () -> Unit) {
                 },
                 enabled = !sending && message.trim().length >= 5,
                 modifier = Modifier.fillMaxWidth(),
-            ) {
-                if (sending) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
-                        Text("Sending…")
-                    }
-                }
-                else { Text("Send feedback") }
-            }
+            )
             Spacer(Modifier.height(12.dp))
         }
     }
