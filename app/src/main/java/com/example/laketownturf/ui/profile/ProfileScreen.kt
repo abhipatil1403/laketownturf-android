@@ -30,6 +30,8 @@ import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.Phone
 import androidx.compose.material.icons.outlined.Group
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -50,6 +52,9 @@ import androidx.compose.runtime.Composable
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.clickable
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
@@ -90,6 +95,8 @@ fun ProfileScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val cs = MaterialTheme.colorScheme
     val context = LocalContext.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val editFocusRequester = remember { FocusRequester() }
     val isDarkMode by ThemePreference.isDarkMode.collectAsState()
     var showLogoutDialog by remember { mutableStateOf(false) }
     var showContactOfficeDialog by remember { mutableStateOf(false) }
@@ -163,6 +170,13 @@ fun ProfileScreen(
         uiState.error?.let {
             snackbarHostState.showSnackbar(it)
             viewModel.clearError()
+        }
+    }
+
+    LaunchedEffect(uiState.isEditing) {
+        if (uiState.isEditing) {
+            editFocusRequester.requestFocus()
+            keyboardController?.show()
         }
     }
 
@@ -259,54 +273,19 @@ fun ProfileScreen(
                     }
 
                     if (uiState.isEditing) {
-                    // Edit name inline
-                        Card(
-                        colors = CardDefaults.cardColors(containerColor = cs.surfaceVariant),
-                        shape = RoundedCornerShape(16.dp),
-                        modifier = Modifier.fillMaxWidth(0.9f)
-                        ) {
-                        Column(
-                            modifier = Modifier.padding(16.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            TextField(
-                                value = uiState.editName,
-                                onValueChange = viewModel::onEditNameChange,
-                                singleLine = true,
-                                textStyle = MaterialTheme.typography.titleLarge.copy(
-                                    textAlign = TextAlign.Center,
-                                    fontWeight = FontWeight.SemiBold
-                                ),
-                                colors = TextFieldDefaults.colors(
-                                    focusedContainerColor = Color.Transparent,
-                                    unfocusedContainerColor = Color.Transparent,
-                                    focusedTextColor = cs.onBackground,
-                                    unfocusedTextColor = cs.onBackground,
-                                    cursorColor = cs.primary,
-                                    focusedIndicatorColor = cs.primary,
-                                    unfocusedIndicatorColor = cs.outline,
-                                ),
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                            Spacer(modifier = Modifier.height(16.dp))
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                LTTDangerButton(
-                                    text = "Cancel",
-                                    onClick = viewModel::cancelEditing,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                LTTButton(
-                                    text = "Save",
-                                    onClick = viewModel::saveName,
-                                    isLoading = uiState.isSaving,
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            TextField(value = uiState.editName, onValueChange = viewModel::onEditNameChange,
+                                singleLine = true, textStyle = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+                                colors = TextFieldDefaults.colors(focusedContainerColor = Color.Transparent,
+                                    unfocusedContainerColor = Color.Transparent, focusedTextColor = cs.onBackground,
+                                    unfocusedTextColor = cs.onBackground, cursorColor = cs.primary,
+                                    focusedIndicatorColor = cs.primary, unfocusedIndicatorColor = cs.outline),
+                                modifier = Modifier.weight(1f).focusRequester(editFocusRequester))
+                            IconButton(onClick = viewModel::cancelEditing, enabled = !uiState.isSaving,
+                                modifier = Modifier.size(36.dp)) { Icon(Icons.Filled.Close, "Cancel name edit", tint = cs.onSurfaceVariant) }
+                            IconButton(onClick = viewModel::saveName, enabled = !uiState.isSaving,
+                                modifier = Modifier.size(36.dp)) { Icon(Icons.Filled.Check, "Save name", tint = cs.primary) }
                         }
-                    }
                     } else {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
