@@ -10,6 +10,7 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Source
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -42,6 +43,7 @@ object PdfReceiptGenerator {
         require(uid == booking.uid && booking.canIssueReceipt())
         val db = FirebaseFirestore.getInstance()
         // The template already carries a PAID seal. Never infer paid status from model defaults.
+        val code = async { ApiClient.getReceiptToken(booking.bookingId) }
         val profileTask = db.collection("users").document(uid).get(Source.SERVER)
         val snap = db.collection("bookings").document(booking.bookingId).get(Source.SERVER).await()
         val profile = profileTask.await()
@@ -51,7 +53,8 @@ object PdfReceiptGenerator {
         val current = requireNotNull(snap.toObject(Booking::class.java))
         require(current.bookingId == snap.id &&
             (current.cashfreePaymentId ?: current.razorpayPaymentId) == (booking.cashfreePaymentId ?: booking.razorpayPaymentId))
-        val receiptToken = requireNotNull(ApiClient.getReceiptToken(current.bookingId)) { "Verified receipt code is unavailable" }
+        val receiptToken = requireNotNull(code.await()) { "Verified receipt code is unavailable" }
+        require(auth.currentUser?.uid == uid)
         val data = receiptData(current.copy(receiptVerificationToken = receiptToken), user)
         Bitmap.createBitmap(1456, 1080, Bitmap.Config.ARGB_8888).also {
             draw(context, Canvas(it), data)
