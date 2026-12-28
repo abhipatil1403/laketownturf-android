@@ -44,7 +44,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.CircularProgressIndicator
+import com.example.laketownturf.ui.components.ActionContent
 import androidx.compose.runtime.Composable
 import android.content.Intent
 import android.net.Uri
@@ -310,7 +310,9 @@ fun ProfileScreen(
                                     Icon(Icons.Filled.Close, "Cancel name edit", Modifier.size(20.dp))
                                 }
                                 IconButton(viewModel::saveName, Modifier.size(36.dp), enabled = !uiState.isSaving && uiState.editName.isNotBlank()) {
-                                    Icon(Icons.Filled.Check, "Save name", Modifier.size(20.dp), tint = cs.primary)
+                                    ActionContent("Save name", uiState.isSaving) {
+                                        Icon(Icons.Filled.Check, "Save name", Modifier.size(20.dp), tint = cs.primary)
+                                    }
                                 }
                             } else {
                                 IconButton(viewModel::startEditing, Modifier.size(36.dp)) {

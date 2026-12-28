@@ -145,7 +145,8 @@ fun PendingApprovalScreen(
 
             // Refresh button
             LTTSecondaryButton(
-                text = if (isLoading) "Checking..." else "Refresh status",
+                text = "Refresh status",
+                isLoading = isLoading,
                 onClick = onRefreshStatus,
                 enabled = !isLoading,
                 modifier = Modifier.fillMaxWidth(),

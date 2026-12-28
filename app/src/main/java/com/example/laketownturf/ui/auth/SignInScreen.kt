@@ -23,7 +23,6 @@ import androidx.compose.ui.text.input.*
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import com.example.laketownturf.R
@@ -54,11 +53,13 @@ fun SignInScreen(viewModel: SignInViewModel, onSignInSuccess: (SignInResult) -> 
             password = ""
         } else if (mode != AccessMode.SIGN_IN) switch(AccessMode.SIGN_IN)
     }
-    BackHandler { back() }
+    BackHandler(enabled = busy || state.retryProfile || mode != AccessMode.SIGN_IN) { if (!busy) back() }
     LaunchedEffect(state.signInResult) {
         state.signInResult?.let { password = ""; onSignInSuccess(it) }
     }
 
+    val scroll = rememberScrollState()
+    LaunchedEffect(mode) { scroll.scrollTo(0) }
     val screen = mode
     val create = screen == AccessMode.CREATE
     val reset = screen == AccessMode.RESET
@@ -68,75 +69,82 @@ fun SignInScreen(viewModel: SignInViewModel, onSignInSuccess: (SignInResult) -> 
     }
     Box(Modifier.fillMaxSize().background(cs.background).safeDrawingPadding().imePadding(), contentAlignment = Alignment.TopCenter) {
         Column(Modifier.widthIn(max = 500.dp).fillMaxSize()
-            .verticalScroll(rememberScrollState()).padding(horizontal = 22.dp, vertical = 12.dp),
+            .verticalScroll(scroll).padding(horizontal = 22.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                if (create || reset) IconButton(onClick = { back() }, enabled = !busy, modifier = Modifier.align(Alignment.CenterStart)) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back")
-                }
-                Text("Lake Town Turf", style = MaterialTheme.typography.titleMedium, color = cs.onSurfaceVariant)
-            }
             val retrying = state.retryProfile || state.pending == AuthAction.PROFILE
-            Text(
-                when {
-                    retrying -> "Your profile"
-                    create -> "Create account"
-                    reset -> "Reset password"
-                    else -> "Sign in"
-                },
-                modifier = Modifier.padding(top = 14.dp, bottom = 6.dp),
-                style = MaterialTheme.typography.headlineLarge,
-                fontWeight = FontWeight.Bold
-            )
-            if (retrying) {
-                Text(state.error ?: "Loading your player profile…", style = MaterialTheme.typography.bodyLarge)
-                Button(onClick = viewModel::retryProfile, enabled = !busy, shape = MaterialTheme.shapes.medium,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp)) {
-                    ActionLabel("Try again", busy)
+            Box(Modifier.fillMaxWidth().height(48.dp), contentAlignment = Alignment.CenterStart) {
+                if (create || reset || retrying) {
+                    IconButton(onClick = { back() }, enabled = !busy) {
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back")
+                    }
                 }
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    when {
+                        retrying -> "Your profile"
+                        create -> "Sign up"
+                        reset -> "Reset password"
+                        else -> "Sign in"
+                    },
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    when {
+                        retrying -> state.error ?: "Loading your player profile…"
+                        reset -> "Enter your email to receive a password reset link."
+                        create -> "The society office reviews new accounts before you can book."
+                        else -> "Sign in to book a slot and manage your matches."
+                    },
+                    minLines = 2, style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant
+                )
+            }
+            if (retrying) {
+                LTTButton("Try again", viewModel::retryProfile, Modifier.fillMaxWidth(), isLoading = busy)
                 TextButton(onClick = { back() }, enabled = !busy, modifier = Modifier.align(Alignment.CenterHorizontally)) {
                     Text("Use another account")
                 }
                 return@Column
             }
-            if (reset) {
-                Text("Enter your account email to request a password reset link.")
-            }
             LTTTextField(email, { email = it; viewModel.clearError() }, "Email address",
-                containerColor = cs.background, keyboardType = KeyboardType.Email, enabled = !busy,
+                keyboardType = KeyboardType.Email, enabled = !busy,
                 imeAction = if (reset) ImeAction.Done else ImeAction.Next,
                 onImeAction = { if (reset) submit() else focus.moveFocus(FocusDirection.Down) })
             if (!reset) {
                 LTTTextField(password, { password = it; viewModel.clearError() }, "Password",
-                    containerColor = cs.background, enabled = !busy, keyboardType = KeyboardType.Password,
+                    enabled = !busy, keyboardType = KeyboardType.Password,
                     visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
                     trailingIcon = {
-                        IconButton(onClick = { showPassword = !showPassword }) {
+                        IconButton(enabled = !busy, onClick = { showPassword = !showPassword }) {
                             Icon(if (showPassword) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
                                 if (showPassword) "Hide password" else "Show password")
                         }
                     }, imeAction = ImeAction.Done, onImeAction = { submit() })
-                if (create) {
-                    Text("Use at least 6 characters. New players need office approval before booking.",
-                        style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
-                } else {
-                    TextButton(onClick = { switch(AccessMode.RESET) }, enabled = !busy,
-                        modifier = Modifier.align(Alignment.End)) { Text("Forgot password?") }
+                Box(Modifier.fillMaxWidth().heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) {
+                    if (create) {
+                        Text("Use at least 6 characters.", style = MaterialTheme.typography.bodySmall,
+                            color = cs.onSurfaceVariant)
+                    } else {
+                        TextButton(onClick = { switch(AccessMode.RESET) }, enabled = !busy,
+                            modifier = Modifier.align(Alignment.CenterEnd)) { Text("Forgot password?") }
+                    }
                 }
             }
+            LTTButton(
+                text = when (screen) {
+                    AccessMode.CREATE -> "Create account"
+                    AccessMode.SIGN_IN -> "Sign in"
+                    AccessMode.RESET -> "Send reset link"
+                },
+                onClick = { submit() }, enabled = !busy, isLoading = state.pending == AuthAction.EMAIL,
+                modifier = Modifier.fillMaxWidth()
+            )
             val feedback = state.error ?: state.notice
             if (feedback != null) {
                 Text(feedback, color = if (state.error != null) cs.error else cs.primary,
                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     style = MaterialTheme.typography.bodyMedium)
-            }
-            Button(onClick = { submit() }, enabled = !busy, shape = MaterialTheme.shapes.medium,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp)) {
-                ActionLabel(when (screen) {
-                    AccessMode.CREATE -> "Create account"
-                    AccessMode.SIGN_IN -> "Sign in"
-                    AccessMode.RESET -> "Send reset link"
-                }, state.pending == AuthAction.EMAIL)
             }
             if (!reset) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -151,10 +159,8 @@ fun SignInScreen(viewModel: SignInViewModel, onSignInSuccess: (SignInResult) -> 
                     showPassword = false
                     viewModel.signInWithGoogle(context)
                 }, enabled = !busy, shape = MaterialTheme.shapes.medium,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp)) {
-                    if (state.pending == AuthAction.GOOGLE) {
-                        ActionLabel("Continue with Google", true)
-                    } else {
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+                    ActionContent("Continue with Google", state.pending == AuthAction.GOOGLE) {
                         Image(painterResource(R.drawable.ic_google_logo), null, Modifier.size(22.dp))
                         Spacer(Modifier.width(12.dp))
                         Text("Continue with Google", color = cs.onSurface)
@@ -168,23 +174,9 @@ fun SignInScreen(viewModel: SignInViewModel, onSignInSuccess: (SignInResult) -> 
                 Text(when {
                     reset -> "Back to sign in"
                     create -> "Already registered? Sign in"
-                    else -> "New here? Create account"
+                    else -> "New here? Sign up"
                 })
             }
-        }
-    }
-}
-
-@Composable
-private fun ActionLabel(label: String, loading: Boolean) {
-    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        if (loading) {
-            CircularProgressIndicator(
-                modifier = Modifier.size(22.dp).semantics { contentDescription = label },
-                strokeWidth = 2.dp, color = MaterialTheme.colorScheme.primary
-            )
-        } else {
-            Text(label)
         }
     }
 }

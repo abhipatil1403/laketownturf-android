@@ -57,6 +57,8 @@ import com.example.laketownturf.data.model.percent
 import com.example.laketownturf.data.model.Player
 import com.example.laketownturf.data.model.Slot
 import com.example.laketownturf.theme.*
+import com.example.laketownturf.ui.components.ActionContent
+import com.example.laketownturf.ui.components.lttFieldColors
 import com.example.laketownturf.ui.components.LTTButton
 import com.example.laketownturf.ui.components.LTTTextField
 import com.example.laketownturf.utils.TimeUtils
@@ -610,12 +612,8 @@ fun BookingDetailsSheet(
                             guests = updated
                         },
                         placeholder = { Text("Guest name", color = cs.onSurfaceVariant.copy(alpha = 0.5f)) },
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = cs.primary,
-                            unfocusedBorderColor = cs.outline,
-                            focusedTextColor = cs.onSurface,
-                            unfocusedTextColor = cs.onSurface
-                        ),
+                        colors = lttFieldColors(),
+                        shape = MaterialTheme.shapes.medium,
                         singleLine = true,
                         modifier = Modifier.weight(1f)
                     )
@@ -825,11 +823,13 @@ fun SlotCard(
                     OutlinedButton(onClick = { if (interactive) onToggleWaitlist() },
                         enabled = interactive && currentUserId != null && !isTogglingWaitlist,
                         shape = MaterialTheme.shapes.medium) {
-                        if (isTogglingWaitlist) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
-                        else Icon(if (waiting) Icons.Default.NotificationsActive else Icons.Default.Notifications,
-                            null, Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(if (waiting) "Stop alerts" else "Notify me")
+                        val label = if (waiting) "Stop alerts" else "Notify me"
+                        ActionContent(label, isTogglingWaitlist) {
+                            Icon(if (waiting) Icons.Default.NotificationsActive else Icons.Default.Notifications,
+                                null, Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(label)
+                        }
                     }
                 }
             }
@@ -868,12 +868,8 @@ fun SavedPlayersModal(
                 placeholder = { Text("Search by name, block, or flat...") },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
-                colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = cs.primary,
-                    unfocusedBorderColor = cs.outline,
-                    focusedTextColor = cs.onSurface,
-                    unfocusedTextColor = cs.onSurface
-                ),
+                colors = lttFieldColors(),
+                shape = MaterialTheme.shapes.medium,
                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = cs.primary) }
             )
             Spacer(modifier = Modifier.height(16.dp))

@@ -39,7 +39,6 @@ fun LTTTextField(
     enabled: Boolean = true,
     readOnly: Boolean = false,
     visualTransformation: VisualTransformation = VisualTransformation.None,
-    containerColor: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.surface,
     prefix: @Composable (() -> Unit)? = null,
 ) {
     val cs = MaterialTheme.colorScheme
@@ -71,29 +70,7 @@ fun LTTTextField(
                 onNext = { onImeAction() },
             ),
             shape = MaterialTheme.shapes.medium,
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedTextColor = cs.onSurface,
-                unfocusedTextColor = cs.onSurface,
-                disabledTextColor = cs.onSurfaceVariant,
-                focusedContainerColor = containerColor,
-                unfocusedContainerColor = containerColor,
-                disabledContainerColor = androidx.compose.ui.graphics.Color.Transparent,
-                focusedBorderColor = cs.primary,
-                unfocusedBorderColor = cs.outline,
-                disabledBorderColor = cs.outline.copy(alpha = 0.5f),
-                errorBorderColor = MaterialTheme.colorScheme.error,
-                focusedLabelColor = cs.primary,
-                unfocusedLabelColor = cs.onSurfaceVariant,
-                errorLabelColor = MaterialTheme.colorScheme.error,
-                cursorColor = cs.primary,
-                errorCursorColor = MaterialTheme.colorScheme.error,
-                focusedLeadingIconColor = cs.primary,
-                unfocusedLeadingIconColor = cs.onSurfaceVariant,
-                focusedTrailingIconColor = cs.primary,
-                unfocusedTrailingIconColor = cs.onSurfaceVariant,
-                focusedPrefixColor = cs.onSurfaceVariant,
-                unfocusedPrefixColor = cs.onSurfaceVariant,
-            ),
+            colors = lttFieldColors(),
             textStyle = MaterialTheme.typography.bodyLarge,
         )
         if (error != null) {
@@ -105,4 +82,34 @@ fun LTTTextField(
             )
         }
     }
+}
+
+@Composable
+internal fun lttFieldColors(): androidx.compose.material3.TextFieldColors {
+    val cs = MaterialTheme.colorScheme
+    val containerColor = androidx.compose.ui.graphics.Color.Transparent
+    return OutlinedTextFieldDefaults.colors(
+        focusedTextColor = cs.onSurface,
+        unfocusedTextColor = cs.onSurface,
+        disabledTextColor = cs.onSurfaceVariant,
+        focusedContainerColor = containerColor,
+        unfocusedContainerColor = containerColor,
+        disabledContainerColor = containerColor,
+        errorContainerColor = containerColor,
+        focusedBorderColor = cs.primary,
+        unfocusedBorderColor = cs.outline,
+        disabledBorderColor = cs.outline.copy(alpha = 0.5f),
+        errorBorderColor = MaterialTheme.colorScheme.error,
+        focusedLabelColor = cs.primary,
+        unfocusedLabelColor = cs.onSurfaceVariant,
+        errorLabelColor = MaterialTheme.colorScheme.error,
+        cursorColor = cs.primary,
+        errorCursorColor = MaterialTheme.colorScheme.error,
+        focusedLeadingIconColor = cs.primary,
+        unfocusedLeadingIconColor = cs.onSurfaceVariant,
+        focusedTrailingIconColor = cs.primary,
+        unfocusedTrailingIconColor = cs.onSurfaceVariant,
+        focusedPrefixColor = cs.onSurfaceVariant,
+        unfocusedPrefixColor = cs.onSurfaceVariant,
+    )
 }

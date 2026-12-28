@@ -1,11 +1,11 @@
 package com.example.laketownturf.ui.components
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -14,16 +14,34 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
-/**
- * Primary CTA button with amber color, loading state, and press animation.
- */
+// Keep the measured label width, including icons, while an action is running.
+@Composable
+internal fun ActionContent(
+    label: String,
+    loading: Boolean,
+    tint: Color = MaterialTheme.colorScheme.primary,
+    content: @Composable RowScope.() -> Unit,
+) {
+    Box(contentAlignment = Alignment.Center) {
+        Row(
+            modifier = if (loading) Modifier.alpha(0f).clearAndSetSemantics {} else Modifier,
+            verticalAlignment = Alignment.CenterVertically,
+            content = content,
+        )
+        if (loading) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(20.dp).semantics { contentDescription = label },
+                color = tint, strokeWidth = 2.dp,
+            )
+        }
+    }
+}
+
 @Composable
 fun LTTButton(
     text: String,
@@ -32,39 +50,22 @@ fun LTTButton(
     isLoading: Boolean = false,
     enabled: Boolean = true,
 ) {
-    val scale by animateFloatAsState(
-        targetValue = if (enabled && !isLoading) 1f else 0.97f,
-        label = "button_scale"
-    )
-
     Button(
         onClick = { if (!isLoading) onClick() },
-        modifier = modifier
-            .height(52.dp)
-            .scale(scale),
+        modifier = modifier.heightIn(min = 52.dp),
         enabled = enabled && !isLoading,
         shape = MaterialTheme.shapes.medium,
         colors = ButtonDefaults.buttonColors(
             containerColor = MaterialTheme.colorScheme.primary,
             contentColor = MaterialTheme.colorScheme.onPrimary,
-            disabledContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.4f),
+            disabledContainerColor = if (isLoading) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primary.copy(alpha = 0.4f),
             disabledContentColor = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.5f),
         ),
         contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp),
     ) {
-        if (isLoading) {
-            CircularProgressIndicator(
-                modifier = Modifier.size(20.dp),
-                color = MaterialTheme.colorScheme.onPrimary,
-                strokeWidth = 2.dp,
-            )
-            Spacer(modifier = Modifier.width(8.dp))
+        ActionContent(text, isLoading, MaterialTheme.colorScheme.onPrimary) {
+            Text(text, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
         }
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.SemiBold,
-        )
     }
 }
 
@@ -77,11 +78,12 @@ fun LTTSecondaryButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    isLoading: Boolean = false,
 ) {
     OutlinedButton(
         onClick = onClick,
-        modifier = modifier.height(52.dp),
-        enabled = enabled,
+        modifier = modifier.heightIn(min = 52.dp),
+        enabled = enabled && !isLoading,
         shape = MaterialTheme.shapes.medium,
         colors = ButtonDefaults.outlinedButtonColors(
             contentColor = MaterialTheme.colorScheme.primary,
@@ -90,11 +92,9 @@ fun LTTSecondaryButton(
             width = 1.5.dp,
         ),
     ) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.Medium,
-        )
+        ActionContent(text, isLoading) {
+            Text(text, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Medium)
+        }
     }
 }
 

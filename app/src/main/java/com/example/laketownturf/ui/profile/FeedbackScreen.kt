@@ -85,6 +85,7 @@ fun FeedbackScreen(onNavigateBack: () -> Unit) {
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text("Your feedback") },
                 placeholder = { Text("Tell us what happened or what could be better…") },
+                colors = com.example.laketownturf.ui.components.lttFieldColors(),
                 minLines = 5,
                 shape = MaterialTheme.shapes.medium,
                 readOnly = sending,
@@ -92,7 +93,7 @@ fun FeedbackScreen(onNavigateBack: () -> Unit) {
             )
             result?.let { Text(it, color = if (it.startsWith("Thanks")) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error) }
             LTTButton(
-                text = if (sending) "Sending…" else "Send feedback",
+                text = "Send feedback",
                 isLoading = sending,
                 onClick = {
                     focus.clearFocus()

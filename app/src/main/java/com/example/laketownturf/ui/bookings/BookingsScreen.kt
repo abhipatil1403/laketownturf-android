@@ -26,6 +26,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import coil.compose.SubcomposeAsyncImage
+import com.example.laketownturf.ui.components.ActionContent
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.laketownturf.data.model.*
 import com.example.laketownturf.utils.*
@@ -173,7 +174,13 @@ fun BookingCard(booking: Booking, isCancelling: Boolean, featured: Boolean = fal
     LaunchedEffect(canCancel) { if (!canCancel) showCancelDialog = false }
     if (showCancelDialog && canCancel) AlertDialog(onDismissRequest = { if (!isCancelling) showCancelDialog = false },
         title = { Text("Cancel booking?") }, text = { Text("Cancelling will request a refund to your original payment method. This cannot be undone.") },
-        confirmButton = { TextButton(onClick = { onCancel(booking) }, enabled = !isCancelling) { if (isCancelling) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = cs.error); Text("Cancel booking", color = cs.error) } },
+        confirmButton = {
+            TextButton(onClick = { onCancel(booking) }, enabled = !isCancelling) {
+                ActionContent("Cancel booking", isCancelling, cs.error) {
+                    Text("Cancel booking", color = cs.error)
+                }
+            }
+        },
         dismissButton = { TextButton(onClick = { showCancelDialog = false }, enabled = !isCancelling) { Text("Keep booking") } },
         containerColor = cs.surface, titleContentColor = cs.onSurface, textContentColor = cs.onSurfaceVariant)
 
