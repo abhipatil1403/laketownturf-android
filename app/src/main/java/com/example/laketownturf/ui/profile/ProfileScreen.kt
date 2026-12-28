@@ -22,10 +22,9 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Analytics
 import androidx.compose.material.icons.outlined.Apartment
-import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.Phone
@@ -357,8 +356,7 @@ fun ProfileScreen(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = appString(com.example.laketownturf.R.string.my_activity),
-                            style = MaterialTheme.typography.bodyLarge,
-                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.titleMedium,
                             color = cs.onSurface
                         )
                         Text(
@@ -408,8 +406,7 @@ fun ProfileScreen(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = androidx.compose.ui.res.stringResource(com.example.laketownturf.R.string.favorite_players),
-                            style = MaterialTheme.typography.bodyLarge,
-                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.titleMedium,
                             color = cs.onSurface
                         )
                         Text(
@@ -464,7 +461,7 @@ fun ProfileScreen(
                     ) {
                         Box(Modifier.size(48.dp).background(cs.primary.copy(alpha = .1f), CircleShape),
                             contentAlignment = Alignment.Center) {
-                            Icon(if (user.maintenanceCleared) Icons.Outlined.CheckCircle else Icons.Outlined.ErrorOutline, null, Modifier.size(24.dp), tint = cs.primary)
+                            Icon(Icons.Outlined.ReceiptLong, null, Modifier.size(24.dp), tint = cs.primary)
                         }
                         Spacer(Modifier.width(16.dp))
                         Text("Maintenance", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
@@ -524,8 +521,7 @@ fun ProfileScreen(
                         )
                         Text(
                             text = if (isDarkMode) "Dark mode" else "Light mode",
-                            style = MaterialTheme.typography.bodyLarge,
-                            fontWeight = FontWeight.Medium,
+                            style = MaterialTheme.typography.titleMedium,
                             color = cs.onSurface,
                         )
                     }
@@ -565,7 +561,6 @@ fun ProfileScreen(
                         Text(
                             text = "Privacy Policy",
                             style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
                             color = cs.onSurface,
                             modifier = Modifier.weight(1f)
                         )
@@ -583,7 +578,6 @@ fun ProfileScreen(
                         Text(
                             text = "Terms of Service",
                             style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
                             color = cs.onSurface,
                             modifier = Modifier.weight(1f)
                         )
@@ -593,7 +587,7 @@ fun ProfileScreen(
                         modifier = Modifier.fillMaxWidth().clickable(onClick = onNavigateToFeedback).padding(horizontal = 20.dp, vertical = 16.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(androidx.compose.ui.res.stringResource(com.example.laketownturf.R.string.feedback), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = cs.onSurface, modifier = Modifier.weight(1f))
+                        Text(androidx.compose.ui.res.stringResource(com.example.laketownturf.R.string.feedback), style = MaterialTheme.typography.titleMedium, color = cs.onSurface, modifier = Modifier.weight(1f))
                         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = cs.onSurfaceVariant)
                     }
                     HorizontalDivider(color = cs.outlineVariant.copy(alpha = 0.5f), modifier = Modifier.padding(horizontal = 20.dp))
@@ -601,7 +595,7 @@ fun ProfileScreen(
                         modifier = Modifier.fillMaxWidth().clickable { showContactOfficeDialog = true }.padding(horizontal = 20.dp, vertical = 16.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(androidx.compose.ui.res.stringResource(com.example.laketownturf.R.string.contact_office), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = cs.onSurface, modifier = Modifier.weight(1f))
+                        Text(androidx.compose.ui.res.stringResource(com.example.laketownturf.R.string.contact_office), style = MaterialTheme.typography.titleMedium, color = cs.onSurface, modifier = Modifier.weight(1f))
                         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = cs.onSurfaceVariant)
                     }
                 }
@@ -662,7 +656,6 @@ private fun ProfileInfoRow(
             Text(
                 text = value,
                 style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
                 color = cs.onSurface,
             )
         }
