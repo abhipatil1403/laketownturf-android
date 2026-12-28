@@ -39,6 +39,7 @@ fun LTTTextField(
     enabled: Boolean = true,
     readOnly: Boolean = false,
     visualTransformation: VisualTransformation = VisualTransformation.None,
+    containerColor: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.surface,
     prefix: @Composable (() -> Unit)? = null,
 ) {
     val cs = MaterialTheme.colorScheme
@@ -74,8 +75,8 @@ fun LTTTextField(
                 focusedTextColor = cs.onSurface,
                 unfocusedTextColor = cs.onSurface,
                 disabledTextColor = cs.onSurfaceVariant,
-                focusedContainerColor = cs.surface,
-                unfocusedContainerColor = cs.surface,
+                focusedContainerColor = containerColor,
+                unfocusedContainerColor = containerColor,
                 disabledContainerColor = androidx.compose.ui.graphics.Color.Transparent,
                 focusedBorderColor = cs.primary,
                 unfocusedBorderColor = cs.outline,

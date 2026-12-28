@@ -77,11 +77,19 @@ fun FavoritesScreen(
                         model = "file:///android_asset/closures/no_favorite.webp",
                         contentDescription = null,
                         contentScale = androidx.compose.ui.layout.ContentScale.Fit,
-                        modifier = Modifier.fillMaxWidth().height(180.dp),
+                        modifier = Modifier.fillMaxWidth().height(190.dp),
                     )
                     Spacer(Modifier.height(12.dp))
                     Text(
-                        text = "No favorite players yet.\nAdd them during checkout!",
+                        text = "No favorite players yet",
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = cs.onBackground,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        text = "Save players during checkout to add them here.",
                         style = MaterialTheme.typography.bodyLarge,
                         color = cs.onSurfaceVariant,
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center

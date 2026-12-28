@@ -2,6 +2,7 @@ package com.example.laketownturf.ui.auth
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -22,6 +23,7 @@ import androidx.compose.ui.text.input.*
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import com.example.laketownturf.R
@@ -64,7 +66,7 @@ fun SignInScreen(viewModel: SignInViewModel, onSignInSuccess: (SignInResult) -> 
         focus.clearFocus()
         viewModel.emailAction(email, password, screen)
     }
-    Box(Modifier.fillMaxSize().safeDrawingPadding().imePadding(), contentAlignment = Alignment.TopCenter) {
+    Box(Modifier.fillMaxSize().background(cs.background).safeDrawingPadding().imePadding(), contentAlignment = Alignment.TopCenter) {
         Column(Modifier.widthIn(max = 500.dp).fillMaxSize()
             .verticalScroll(rememberScrollState()).padding(horizontal = 22.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -101,12 +103,12 @@ fun SignInScreen(viewModel: SignInViewModel, onSignInSuccess: (SignInResult) -> 
                 Text("Enter your account email to request a password reset link.")
             }
             LTTTextField(email, { email = it; viewModel.clearError() }, "Email address",
-                keyboardType = KeyboardType.Email, enabled = !busy,
+                containerColor = cs.background, keyboardType = KeyboardType.Email, enabled = !busy,
                 imeAction = if (reset) ImeAction.Done else ImeAction.Next,
                 onImeAction = { if (reset) submit() else focus.moveFocus(FocusDirection.Down) })
             if (!reset) {
                 LTTTextField(password, { password = it; viewModel.clearError() }, "Password",
-                    enabled = !busy, keyboardType = KeyboardType.Password,
+                    containerColor = cs.background, enabled = !busy, keyboardType = KeyboardType.Password,
                     visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
                     trailingIcon = {
                         IconButton(onClick = { showPassword = !showPassword }) {
@@ -151,12 +153,12 @@ fun SignInScreen(viewModel: SignInViewModel, onSignInSuccess: (SignInResult) -> 
                 }, enabled = !busy, shape = MaterialTheme.shapes.medium,
                     modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp)) {
                     if (state.pending == AuthAction.GOOGLE) {
-                        CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp, color = cs.primary)
+                        ActionLabel("Continue with Google", true)
                     } else {
                         Image(painterResource(R.drawable.ic_google_logo), null, Modifier.size(22.dp))
+                        Spacer(Modifier.width(12.dp))
+                        Text("Continue with Google", color = cs.onSurface)
                     }
-                    Spacer(Modifier.width(12.dp))
-                    Text("Continue with Google", color = cs.onSurface)
                 }
             }
             TextButton(
@@ -176,10 +178,13 @@ fun SignInScreen(viewModel: SignInViewModel, onSignInSuccess: (SignInResult) -> 
 @Composable
 private fun ActionLabel(label: String, loading: Boolean) {
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        Text(label, modifier = Modifier.padding(horizontal = 24.dp))
         if (loading) {
-            CircularProgressIndicator(Modifier.align(Alignment.CenterStart).size(18.dp),
-                strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onSurface)
+            CircularProgressIndicator(
+                modifier = Modifier.size(22.dp).semantics { contentDescription = label },
+                strokeWidth = 2.dp, color = MaterialTheme.colorScheme.primary
+            )
+        } else {
+            Text(label)
         }
     }
 }
