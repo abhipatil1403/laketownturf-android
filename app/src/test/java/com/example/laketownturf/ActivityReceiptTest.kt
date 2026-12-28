@@ -12,7 +12,8 @@ class ActivityReceiptTest {
     private val player = User(uid = "user", name = "Test Player", flatNo = "B-201")
     private val paid = Booking(bookingId = "slot", uid = player.uid, date = "2026-01-10",
         startTime = "07:00", endTime = "08:30", amount = 325.50, status = BookingStatus.CONFIRMED,
-        paymentStatus = PaymentStatus.PAID, razorpayPaymentId = "pay_test", timestamp = 1767225600000)
+        paymentStatus = PaymentStatus.PAID, razorpayPaymentId = "pay_test", timestamp = 1767225600000,
+        receiptVerificationToken = "test-receipt-token")
 
     @Test fun receiptUsesBookerAndPaymentReference() {
         val data = receiptData(paid.copy(players = listOf(Player("Other"))), player)
