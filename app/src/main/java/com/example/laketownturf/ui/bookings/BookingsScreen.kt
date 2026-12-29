@@ -53,50 +53,42 @@ fun BookingsScreen(
     LaunchedEffect(uiState.error) { uiState.error?.let { snackbarHostState.showSnackbar("Error: $it") } }
     // Firestore can remove the card before the cancellation write is acknowledged.
     var backgroundCancellation by remember(uiState.isCancelling) { mutableStateOf(false) }
-    if (uiState.isCancelling && !backgroundCancellation) {
-        var slow by remember { mutableStateOf(false) }
-        var allowBackground by remember { mutableStateOf(false) }
-        LaunchedEffect(Unit) {
+    val cancelling = uiState.isCancelling && !backgroundCancellation
+    if (cancelling || uiState.cancelStatus != null || uiState.cancelError != null) {
+        var slow by remember(cancelling) { mutableStateOf(false) }
+        var allowBackground by remember(cancelling) { mutableStateOf(false) }
+        LaunchedEffect(cancelling) {
+            if (!cancelling) return@LaunchedEffect
             kotlinx.coroutines.delay(15000)
             slow = true
-            // Firestore writes can wait indefinitely for connectivity.
             kotlinx.coroutines.delay(45000)
             allowBackground = true
         }
-        AlertDialog(
-            onDismissRequest = {},
-            properties = androidx.compose.ui.window.DialogProperties(
-                dismissOnBackPress = false, dismissOnClickOutside = false
-            ),
-            icon = { CircularProgressIndicator(Modifier.size(40.dp), color = cs.primary) },
-            title = { Text("Cancelling booking") },
-            text = { Text(if (allowBackground) "Confirmation is taking longer than usual. You can check Bookings later. Please don’t submit another request."
-                else if (slow) "Still waiting for confirmation. Check your connection and keep this screen open."
-                else "Please wait while we confirm your cancellation and refund request.") },
-            confirmButton = {
-                if (allowBackground) TextButton(onClick = { backgroundCancellation = true }) {
-                    Text("Check later")
-                }
-            },
-            containerColor = cs.surface,
-            titleContentColor = cs.onSurface,
-            textContentColor = cs.onSurfaceVariant
-        )
-    }
-    uiState.cancelStatus?.let { initial ->
         val status = uiState.bookings.firstOrNull {
             uiState.cancelledOrderId != null && it.cashfreeOrderId == uiState.cancelledOrderId &&
                 it.status == BookingStatus.CANCELLED
-        }?.paymentStatus ?: initial
-        com.example.laketownturf.ui.TransactionResultDialog(true, "Booking cancelled",
-            if (status == "refund_failed") "Your refund failed. Please contact the office."
-            else if (status == "refunded") "Your refund has been processed to your original payment method."
-            else "Your refund request is pending. You can check its status in Bookings.",
-            viewModel::clearCancelResult)
-    }
-    uiState.cancelError?.let { error ->
-        com.example.laketownturf.ui.TransactionResultDialog(false, "Cancellation unsuccessful",
-            error, viewModel::clearCancelResult)
+        }?.paymentStatus ?: uiState.cancelStatus
+        val error = uiState.cancelError
+        com.example.laketownturf.ui.TransactionResultDialog(
+            success = if (cancelling) null else error == null,
+            title = when {
+                cancelling -> "Cancelling booking"
+                error != null -> "Cancellation unsuccessful"
+                else -> "Booking cancelled"
+            },
+            message = when {
+                error != null -> error
+                allowBackground -> "Confirmation is taking longer than usual. Check Bookings later. Please don’t submit another request."
+                slow -> "Still waiting for confirmation. Check your connection and keep this screen open."
+                cancelling -> "Please wait while we confirm your cancellation and refund request."
+                status == "refund_failed" -> "Your refund failed. Please contact the office."
+                status == "refunded" -> "Your refund has been processed to your original payment method."
+                else -> "Your refund request is pending. You can check its status in Bookings."
+            },
+            pendingAction = if (allowBackground) "Check later" else null
+        ) {
+            if (cancelling) backgroundCancellation = true else viewModel.clearCancelResult()
+        }
     }
 
     Scaffold(snackbarHost = { SnackbarHost(snackbarHostState) }, containerColor = cs.background,
