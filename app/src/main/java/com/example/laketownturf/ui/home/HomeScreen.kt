@@ -120,74 +120,15 @@ fun HomeScreen(
     // Remove booking success snackbar, we will use a dialog instead.
     
     if (uiState.bookingSuccess) {
-        val lottieComposition by com.airbnb.lottie.compose.rememberLottieComposition(
-            com.airbnb.lottie.compose.LottieCompositionSpec.RawRes(com.example.laketownturf.R.raw.success_animation)
-        )
-        val lottieProgress by com.airbnb.lottie.compose.animateLottieCompositionAsState(
-            composition = lottieComposition,
-            iterations = 1,
-            clipSpec = com.airbnb.lottie.compose.LottieClipSpec.Progress(0f, 0.80f) // Stopped earlier to avoid blur
-        )
-
-        AlertDialog(
-            onDismissRequest = { /* Force user to click OK */ },
-            icon = { 
-                Box(modifier = Modifier.size(120.dp), contentAlignment = Alignment.Center) {
-                    com.airbnb.lottie.compose.LottieAnimation(
-                        composition = lottieComposition,
-                        progress = { lottieProgress },
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
-            },
-            title = { Text("Payment received") },
-            text = { Text("Your booking is pending office approval. Check its status in Bookings.") },
-            confirmButton = {
-                TextButton(onClick = { 
-                    selectedSlotToBook = null
-                    viewModel.clearBookingSuccess() 
-                }) {
-                    Text("Done")
-                }
-            },
-            containerColor = cs.surface,
-            titleContentColor = cs.onSurface,
-            textContentColor = cs.onSurfaceVariant
-        )
-    }
-
-    if (uiState.paymentError != null) {
-        val failureLottieComposition by com.airbnb.lottie.compose.rememberLottieComposition(
-            com.airbnb.lottie.compose.LottieCompositionSpec.RawRes(com.example.laketownturf.R.raw.failure_animation)
-        )
-        val failureLottieProgress by com.airbnb.lottie.compose.animateLottieCompositionAsState(
-            composition = failureLottieComposition,
-            iterations = 1,
-            clipSpec = com.airbnb.lottie.compose.LottieClipSpec.Progress(0f, 0.80f)
-        )
-
-        AlertDialog(
-            onDismissRequest = { viewModel.clearPaymentError() },
-            icon = { 
-                Box(modifier = Modifier.size(96.dp), contentAlignment = Alignment.Center) {
-                    com.airbnb.lottie.compose.LottieAnimation(
-                        composition = failureLottieComposition,
-                        progress = { failureLottieProgress },
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
-            },
-            title = { Text("Payment update") },
-            text = { Text(uiState.paymentError ?: "An unknown error occurred during payment.") },
-            confirmButton = {
-                TextButton(onClick = { viewModel.clearPaymentError() }) {
-                    Text("Close", color = MaterialTheme.colorScheme.error)
-                }
-            },
-            containerColor = cs.surface,
-            titleContentColor = cs.onSurface,
-            textContentColor = cs.onSurfaceVariant
-        )
+        com.example.laketownturf.ui.TransactionResultDialog(true, "Payment received",
+            "Your booking is pending office approval. Check its status in Bookings.") {
+            selectedSlotToBook = null
+            viewModel.clearBookingSuccess()
+        }
+    } else uiState.paymentError?.let { error ->
+        com.example.laketownturf.ui.TransactionResultDialog(false, "Payment update", error) {
+            viewModel.clearPaymentError()
+        }
     }
 
     val context = LocalContext.current

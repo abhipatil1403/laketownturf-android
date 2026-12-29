@@ -230,7 +230,7 @@ class BookingRepository {
     /**
      * Cancels a booking, issues a Razorpay refund, and updates the status to CANCELLED.
      */
-    suspend fun cancelBooking(booking: Booking): Result<Unit> {
+    suspend fun cancelBooking(booking: Booking): Result<String> {
         return try {
             require(booking.uid.isNotBlank() && booking.uid == com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid)
             // Ensure payment info exists
@@ -266,7 +266,7 @@ class BookingRepository {
                 endTime = booking.endTime
             )
 
-            Result.success(Unit)
+            Result.success(refundStatus)
         } catch (e: Exception) {
             Result.failure(e)
         }

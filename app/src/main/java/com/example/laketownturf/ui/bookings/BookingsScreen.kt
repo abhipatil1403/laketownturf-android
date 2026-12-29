@@ -52,7 +52,16 @@ fun BookingsScreen(
     val application = androidx.compose.ui.platform.LocalContext.current.applicationContext
     LaunchedEffect(application) { com.example.laketownturf.utils.PdfReceiptGenerator.warmTemplate(application) }
     LaunchedEffect(uiState.error) { uiState.error?.let { snackbarHostState.showSnackbar("Error: $it") } }
-    LaunchedEffect(uiState.cancelError) { uiState.cancelError?.let { snackbarHostState.showSnackbar("Cancellation error: $it"); viewModel.clearCancelError() } }
+    uiState.cancelStatus?.let { status ->
+        com.example.laketownturf.ui.TransactionResultDialog(true, "Booking cancelled",
+            if (status == "refunded") "Your refund has been processed to your original payment method."
+            else "Your refund request is pending. You can check its status in Bookings.",
+            viewModel::clearCancelResult)
+    }
+    uiState.cancelError?.let { error ->
+        com.example.laketownturf.ui.TransactionResultDialog(false, "Cancellation unsuccessful",
+            error, viewModel::clearCancelResult)
+    }
 
     Scaffold(snackbarHost = { SnackbarHost(snackbarHostState) }, containerColor = cs.background,
         contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0)) { padding ->
@@ -115,7 +124,8 @@ fun BookingsScreen(
                                 val label = heading(index)
                                 if (label != null && label != heading(index - 1)) BookingSectionHeader(label)
                                 BookingCard(ticket, uiState.isCancelling, label == "Next booking",
-                                    viewModel::cancelBooking, onBookAgain)
+                                    viewModel::cancelBooking, onBookAgain,
+                                    cancellationFinished = uiState.cancelError != null || uiState.cancelStatus != null)
                             }
                         }
                     }
@@ -156,7 +166,8 @@ private fun BookingFilterRow(selected: String, onSelected: (String) -> Unit) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun BookingCard(booking: Booking, isCancelling: Boolean, featured: Boolean = false,
-    onCancel: (Booking) -> Unit, onBookAgain: (Booking) -> Unit = {}) {
+    onCancel: (Booking) -> Unit, onBookAgain: (Booking) -> Unit = {},
+    cancellationFinished: Boolean = false) {
     val cs = MaterialTheme.colorScheme
     val minute by TurfClock.minutes.collectAsState()
     val second by TurfClock.seconds.collectAsState()
@@ -170,8 +181,7 @@ fun BookingCard(booking: Booking, isCancelling: Boolean, featured: Boolean = fal
     val isConfirmed = booking.status == BookingStatus.CONFIRMED
     val statusColor = when { isCancelled -> cs.error; liveStatus in listOf("ENDED", "COMPLETED") -> cs.onSurfaceVariant; isConfirmed -> cs.primary; else -> cs.secondary }
     val statusLabel = when (liveStatus) { "IN PLAY" -> "In play"; "ENDED", "COMPLETED" -> "Completed"; "CANCELLED" -> "Cancelled"; "PENDING" -> "Pending"; else -> "Confirmed" }
-    var showCancelDialog by remember { mutableStateOf(false) }
-    LaunchedEffect(canCancel) { if (!canCancel) showCancelDialog = false }
+    var showCancelDialog by remember(canCancel, cancellationFinished) { mutableStateOf(false) }
     if (showCancelDialog && canCancel) AlertDialog(onDismissRequest = { if (!isCancelling) showCancelDialog = false },
         title = { Text("Cancel booking?") }, text = { Text("Cancelling will request a refund to your original payment method. This cannot be undone.") },
         confirmButton = {
