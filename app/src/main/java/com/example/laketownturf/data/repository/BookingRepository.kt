@@ -171,7 +171,7 @@ class BookingRepository {
                     
                     // Keep the slot reserved for the full Cashfree checkout window.
                     if (lockedBy != uid && (now - lockedAt) < 18 * 60 * 1000) {
-                        throw Exception("Another user is currently booking this slot. Please try again in 18 minutes.")
+                        throw Exception("Another player is checking out. Try again when they finish.")
                     }
                 }
 

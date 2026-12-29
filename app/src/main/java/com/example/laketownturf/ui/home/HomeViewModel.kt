@@ -172,7 +172,16 @@ class HomeViewModel(
                         pendingBooking = null
                         val uid = authRepository.currentUser?.uid
                         if (booking != null && uid != null) {
-                            releaseReservation(booking.slot.slotId, uid)
+                            releasingLock = viewModelScope.launch {
+                                try {
+                                    ApiClient.abandonCheckout(active, uid)
+                                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                    throw cancelled
+                                } catch (_: Exception) {
+                                    // The signed webhook can finish cleanup. Never unlock an uncertain payment locally.
+                                    android.util.Log.w("Checkout", "Awaiting server confirmation of checkout closure")
+                                }
+                            }
                         }
                         _uiState.update { it.copy(isBooking = false, retryBooking = booking,
                             paymentError = "Payment wasn’t confirmed. If money was deducted, check Bookings before retrying.") }

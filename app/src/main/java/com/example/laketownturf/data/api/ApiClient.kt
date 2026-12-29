@@ -41,6 +41,28 @@ object ApiClient {
         } finally { connection.disconnect() }
     }
 
+    // Only the server can confirm the old checkout is no longer payable.
+    suspend fun abandonCheckout(orderId: String, uid: String) = withContext(Dispatchers.IO) {
+        val user = FirebaseAuth.getInstance().currentUser ?: return@withContext
+        if (user.uid != uid) return@withContext
+        val token = user.getIdToken(false).await().token ?: return@withContext
+        val connection = URL("$BASE_URL/abandon-checkout").openConnection() as HttpURLConnection
+        try {
+            connection.requestMethod = "POST"
+            connection.setRequestProperty("Authorization", "Bearer $token")
+            connection.setRequestProperty("Content-Type", "application/json")
+            connection.connectTimeout = 5000
+            connection.readTimeout = 10000
+            connection.doOutput = true
+            connection.outputStream.bufferedWriter().use {
+                it.write(JSONObject().put("order_id", orderId).toString())
+            }
+            check(connection.responseCode == 200)
+        } finally {
+            connection.disconnect()
+        }
+    }
+
     suspend fun createCashfreeOrder(slotId: String, endTime: String, amount: Double, players: List<com.example.laketownturf.data.model.Player>, guests: List<com.example.laketownturf.data.model.Guest>): CashfreeOrder = withContext(Dispatchers.IO) {
         try {
             val token = FirebaseAuth.getInstance().currentUser?.getIdToken(false)?.await()?.token ?: error("Sign in again to continue.")
