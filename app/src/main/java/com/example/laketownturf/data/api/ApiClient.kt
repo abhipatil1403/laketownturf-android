@@ -30,6 +30,11 @@ object ApiClient {
             connection.outputStream.bufferedWriter().use {
                 it.write(JSONObject().put("action", action).put("preferences", preferences).toString())
             }
+            when (connection.responseCode) {
+                401 -> error("Please sign in again.")
+                403 -> error("Access denied. Check your account with the office.")
+                429 -> error("Please wait a minute and try again.")
+            }
             val response = connection.inputStream.bufferedReader().use { JSONObject(it.readText()) }
             check(auth.currentUser?.uid == user.uid)
             response
@@ -61,6 +66,7 @@ object ApiClient {
                     connection.errorStream?.bufferedReader()?.use { JSONObject(it.readText()).optString("error") }
                 }.getOrNull()
                 error(when {
+                    status == 429 -> "Too many checkout attempts. Wait a minute before trying again."
                     status == 401 -> "Please sign in again."
                     status == 403 -> "An active player account is required."
                     status in listOf(400,404,409,422) && !message.isNullOrBlank() -> message.take(180)

@@ -86,6 +86,7 @@ class CompleteProfileViewModel(
      * Submits the profile to Firestore and sets the status to PENDING.
      */
     fun submitProfile() {
+        if (_uiState.value.isLoading) return
         val state = _uiState.value
         
         if (state.name.isBlank()) {

@@ -29,7 +29,11 @@ import org.json.JSONObject
 import java.text.DateFormat
 import java.util.Date
 
-internal class FeedbackCache {
+internal class FeedbackCache(val scope: kotlinx.coroutines.CoroutineScope) {
+    var sending by mutableStateOf(false)
+    var result by mutableStateOf<String?>(null)
+    var revision by mutableIntStateOf(0)
+    var fetchedAt = -1L
     var entries by mutableStateOf<List<JSONObject>?>(null)
 }
 
@@ -38,16 +42,23 @@ internal fun FeedbackHistory(thread: String?, cache: FeedbackCache) {
     val items = remember(cache.entries, thread) {
         cache.entries?.sortedByDescending { it.optString("id") == thread }
     }
-    var failed by remember { mutableStateOf(false) }
+    var failure by remember { mutableStateOf<String?>(null) }
     var attempt by remember { mutableIntStateOf(0) }
-    LaunchedEffect(attempt, thread, cache) {
-        failed = false
+    LaunchedEffect(attempt, thread, cache, cache.revision) {
+        failure = null
+        if (thread == null && attempt == 0 && cache.entries != null && cache.fetchedAt >= 0 &&
+            android.os.SystemClock.elapsedRealtime() - cache.fetchedAt < 15_000) return@LaunchedEffect
         try {
             val data = ApiClient.memberRequest("history").getJSONArray("items")
             cache.entries = List(data.length()) { data.getJSONObject(it) }
-        } catch (_: Exception) { failed = true }
+            cache.fetchedAt = android.os.SystemClock.elapsedRealtime()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            failure = com.example.laketownturf.utils.ErrorMessageHelper.getFriendlyMessage(e)
+        }
     }
-    if (failed) TextButton(onClick = { attempt++ }) { Text("Couldn’t load feedback. Retry") }
+    if (failure != null) TextButton(onClick = { attempt++ }) { Text("$failure Retry") }
     else if (items == null) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
     else if (items.isNullOrEmpty()) Text("Your feedback and office replies will appear here.")
     items?.forEach { item ->

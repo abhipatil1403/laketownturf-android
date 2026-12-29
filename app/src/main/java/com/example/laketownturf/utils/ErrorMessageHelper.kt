@@ -7,6 +7,20 @@ object ErrorMessageHelper {
     fun getFriendlyMessage(e: Throwable?): String {
         if (e == null) return "An unknown error occurred. Please try again."
 
+        when (e) {
+            is java.net.SocketTimeoutException, is java.util.concurrent.TimeoutException ->
+                return "The connection timed out. Check your connection."
+            is java.net.UnknownHostException, is java.net.ConnectException, is java.net.NoRouteToHostException,
+            is com.google.firebase.FirebaseNetworkException -> return "Check your internet connection and try again."
+            is com.google.firebase.FirebaseTooManyRequestsException -> return "Too many attempts. Please wait before trying again."
+            is com.google.firebase.auth.FirebaseAuthInvalidUserException -> return "Please sign in again."
+            is com.google.firebase.firestore.FirebaseFirestoreException -> when (e.code.name) {
+                "PERMISSION_DENIED" -> return "You don’t have permission to do that."
+                "UNAUTHENTICATED" -> return "Your session expired. Please sign in again."
+                "UNAVAILABLE", "DEADLINE_EXCEEDED" -> return "Connection interrupted. Check your internet connection."
+                "RESOURCE_EXHAUSTED" -> return "Service is busy. Please try again later."
+            }
+        }
         val message = e.message ?: ""
 
         // Handle common network exceptions

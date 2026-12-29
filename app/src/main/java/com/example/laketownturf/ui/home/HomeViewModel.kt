@@ -302,6 +302,7 @@ class HomeViewModel(
         }
 
         val state = _uiState.value
+        if (state.isBooking) return
         if (slot.isPast() || state.isMaintenanceActive ||
             state.slots.none { it.slotId == slot.slotId && !it.isBooked && it.price == slot.price && it.endTime == slot.endTime }) {
             _uiState.update { it.copy(error = "This slot has changed. Please select an available time.") }

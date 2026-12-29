@@ -100,12 +100,13 @@ class ProfileViewModel(
     }
 
     fun saveName() {
+        if (_uiState.value.isSaving) return
         val uid = authRepository.currentUser?.uid ?: return
         val newName = _uiState.value.editName.trim()
         if (newName.isBlank()) return
 
+        _uiState.update { it.copy(isSaving = true) }
         viewModelScope.launch {
-            _uiState.update { it.copy(isSaving = true) }
             val result = userRepository.updateUser(uid, mapOf("name" to newName))
             result.fold(
                 onSuccess = {

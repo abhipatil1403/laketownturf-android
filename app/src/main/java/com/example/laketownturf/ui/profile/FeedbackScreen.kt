@@ -31,7 +31,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -45,9 +44,16 @@ internal fun FeedbackScreen(cache: FeedbackCache, onNavigateBack: () -> Unit, th
     val categories = listOf("Suggestion", "Issue", "Booking", "Other")
     var category by rememberSaveable { mutableStateOf(categories.first()) }
     var message by rememberSaveable { mutableStateOf("") }
-    var sending by remember { mutableStateOf(false) }
-    var result by remember { mutableStateOf<String?>(null) }
-    val scope = rememberCoroutineScope()
+    var sending by cache::sending
+    var result by cache::result
+    var slow by remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(sending) {
+        slow = false
+        if (sending) {
+            kotlinx.coroutines.delay(5000)
+            slow = true
+        }
+    }
     val repository = remember { FeedbackRepository() }
 
     val focus = androidx.compose.ui.platform.LocalFocusManager.current
@@ -104,24 +110,32 @@ internal fun FeedbackScreen(cache: FeedbackCache, onNavigateBack: () -> Unit, th
                     minLines = 5,
                     shape = MaterialTheme.shapes.medium,
                     readOnly = sending,
-                    supportingText = { Text("${message.length}/2000") },
+                    isError = message.isNotEmpty() && message.trim().length < 5,
+                    supportingText = {
+                        Text(if (message.isNotEmpty() && message.trim().length < 5) "Enter at least 5 characters."
+                            else "${message.length}/2000")
+                    },
                 )
+                if (slow && sending) Text("Waiting for confirmation. You can leave this page without sending again.")
                 result?.let { Text(it, color = if (it.startsWith("Thanks")) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error) }
                 LTTButton(
                     text = "Send feedback",
                     isLoading = sending,
                     onClick = {
+                        if (cache.sending) return@LTTButton
                         focus.clearFocus()
                         sending = true
                         result = null
-                        scope.launch {
+                        cache.scope.launch {
                             try {
                                 val response = repository.submit(category, message)
                                 if (response.isSuccess) {
+                                    cache.fetchedAt = -1L
+                                    cache.revision++
                                     message = ""
                                     result = "Thanks — your feedback has been sent."
                                 } else {
-                                    result = "Could not send feedback. Please check your connection and try again."
+                                    result = com.example.laketownturf.utils.ErrorMessageHelper.getFriendlyMessage(response.exceptionOrNull())
                                 }
                             } catch (_: Exception) {
                                 result = "Could not send feedback. Please check your connection and try again."

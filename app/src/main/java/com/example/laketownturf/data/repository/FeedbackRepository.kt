@@ -12,7 +12,10 @@ class FeedbackRepository(
     suspend fun submit(category: String, message: String): Result<Unit> {
         val user = auth.currentUser ?: return Result.failure(IllegalStateException("Please sign in to send feedback."))
         return try {
-            val profile = UserRepository(firestore).getUser(user.uid).getOrNull()
+            val users = UserRepository(firestore)
+            val profile = users.getUser(user.uid, com.google.firebase.firestore.Source.CACHE).getOrNull()
+                ?: users.getUser(user.uid).getOrNull()
+            check(auth.currentUser?.uid == user.uid) { "Please sign in again." }
             firestore.collection("feedback").add(
                 mapOf(
                     "uid" to user.uid,

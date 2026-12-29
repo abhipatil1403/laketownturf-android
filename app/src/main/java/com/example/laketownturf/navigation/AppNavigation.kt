@@ -167,7 +167,10 @@ private fun PlayerGraph(
     val navController = rememberNavController()
     // Global real-time observer to kick out revoked users or admit approved users instantly
     val session by remember { authRepository.observeAuthState() }.collectAsState(authRepository.currentUser)
-    val feedbackCache = remember(session?.uid) { com.example.laketownturf.ui.profile.FeedbackCache() }
+    val feedbackCache = key(session?.uid) {
+        val scope = rememberCoroutineScope()
+        remember { com.example.laketownturf.ui.profile.FeedbackCache(scope) }
+    }
     val notificationSettings = remember(session?.uid) {
         com.example.laketownturf.ui.profile.NotificationSettings(session?.uid)
     }
