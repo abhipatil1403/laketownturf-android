@@ -52,9 +52,14 @@ fun BookingsScreen(
     val application = androidx.compose.ui.platform.LocalContext.current.applicationContext
     LaunchedEffect(application) { com.example.laketownturf.utils.PdfReceiptGenerator.warmTemplate(application) }
     LaunchedEffect(uiState.error) { uiState.error?.let { snackbarHostState.showSnackbar("Error: $it") } }
-    uiState.cancelStatus?.let { status ->
+    uiState.cancelStatus?.let { initial ->
+        val status = uiState.bookings.firstOrNull {
+            uiState.cancelledOrderId != null && it.cashfreeOrderId == uiState.cancelledOrderId &&
+                it.status == BookingStatus.CANCELLED
+        }?.paymentStatus ?: initial
         com.example.laketownturf.ui.TransactionResultDialog(true, "Booking cancelled",
-            if (status == "refunded") "Your refund has been processed to your original payment method."
+            if (status == "refund_failed") "Your refund failed. Please contact the office."
+            else if (status == "refunded") "Your refund has been processed to your original payment method."
             else "Your refund request is pending. You can check its status in Bookings.",
             viewModel::clearCancelResult)
     }
@@ -222,6 +227,16 @@ fun BookingCard(booking: Booking, isCancelling: Boolean, featured: Boolean = fal
                 Icon(if (isConfirmed) Icons.Outlined.CheckCircle else if (isCancelled) Icons.Outlined.ErrorOutline else Icons.Outlined.Schedule, null, Modifier.size(17.dp), tint = statusColor)
                 Text(statusLabel, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Medium, color = statusColor)
                 Text("· ${booking.paymentStatus.replace('_', ' ').replaceFirstChar { it.uppercase() }}", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+            }
+            if (isCancelled) {
+                val (label, tint) = when (booking.paymentStatus) {
+                    "refunded" -> "Refund processed" to cs.primary
+                    "refund_pending" -> "Refund pending" to cs.onSurfaceVariant
+                    "refund_failed" -> "Refund failed. Contact the office." to cs.error
+                    else -> "Refund status unavailable" to cs.onSurfaceVariant
+                }
+                Spacer(Modifier.height(6.dp))
+                Text(label, style = MaterialTheme.typography.labelLarge, color = tint)
             }
             if (isCancelled && !booking.cancellationReason.isNullOrBlank()) {
                 Spacer(Modifier.height(8.dp)); Text("Cancellation reason: ${booking.cancellationReason}", style = MaterialTheme.typography.bodySmall, color = cs.error)

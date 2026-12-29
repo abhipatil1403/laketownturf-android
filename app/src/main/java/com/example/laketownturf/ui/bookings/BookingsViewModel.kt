@@ -22,6 +22,7 @@ data class BookingsUiState(
     val isLoading: Boolean = true,
     val isCancelling: Boolean = false,
     val error: String? = null,
+    val cancelledOrderId: String? = null,
     val cancelStatus: String? = null,
     val cancelError: String? = null,
     val deepLinkedBookingId: String? = null
@@ -53,7 +54,7 @@ class BookingsViewModel(
     }
 
     fun clearCancelResult() {
-        _uiState.update { it.copy(cancelError = null, cancelStatus = null) }
+        _uiState.update { it.copy(cancelError = null, cancelStatus = null, cancelledOrderId = null) }
     }
     
     fun handleDeepLink(bookingId: String?) {
@@ -77,7 +78,7 @@ class BookingsViewModel(
             val result = bookingRepository.cancelBooking(booking)
             result.fold(
                 onSuccess = { status ->
-                    _uiState.update { it.copy(isCancelling = false, cancelStatus = status) }
+                    _uiState.update { it.copy(isCancelling = false, cancelStatus = status, cancelledOrderId = booking.cashfreeOrderId) }
                 },
                 onFailure = { e ->
                     _uiState.update { it.copy(isCancelling = false, cancelError = ErrorMessageHelper.getFriendlyMessage(e)) }
