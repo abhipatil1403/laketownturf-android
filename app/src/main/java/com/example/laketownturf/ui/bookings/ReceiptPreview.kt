@@ -89,8 +89,7 @@ internal fun ReceiptPreview(booking: Booking, dismiss: () -> Unit) {
             Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical = 12.dp)) {
                 Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 6.dp),
                     verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Rounded.ReceiptLong, null, tint = cs.primary)
-                    Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
+                    Column(Modifier.weight(1f).padding(end = 10.dp)) {
                         Text("Booking receipt", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                         val day = remember(booking.date) {
                             runCatching { java.time.LocalDate.parse(booking.date).format(
@@ -116,7 +115,7 @@ internal fun ReceiptPreview(booking: Booking, dismiss: () -> Unit) {
                             Button(onClick = { retry++ }) { Text("Try again") }
                         } else {
                             Text("Verifying your booking…", style = MaterialTheme.typography.bodyMedium)
-                            LinearProgressIndicator(Modifier.fillMaxWidth(.72f))
+                            LinearProgressIndicator(Modifier.fillMaxWidth(.72f), color = cs.primary, trackColor = cs.primary.copy(alpha = .12f))
                         }
                     }
                 } else {
@@ -125,7 +124,7 @@ internal fun ReceiptPreview(booking: Booking, dismiss: () -> Unit) {
                     HorizontalDivider(color = cs.outlineVariant)
                     Spacer(Modifier.height(12.dp))
                     val ready = !sharing && destination == null
-                    if (!ready) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    if (!ready) LinearProgressIndicator(Modifier.fillMaxWidth(), color = cs.primary, trackColor = cs.primary.copy(alpha = .12f))
                     Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         ReceiptAction(Modifier.weight(1f), ready, false) { format ->
                             selected = format

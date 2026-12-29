@@ -14,6 +14,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import com.example.laketownturf.ui.components.LTTButton
+import com.example.laketownturf.ui.components.SectionTabs
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -60,78 +61,80 @@ fun FeedbackScreen(onNavigateBack: () -> Unit, thread: String? = null) {
             )
         }
     ) { padding ->
-        Column(
-            modifier = Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth()) {
-                listOf("Send feedback", "My feedback").forEachIndexed { index, label ->
-                    androidx.compose.material3.FilterChip(
-                        selected = history == (index == 1), onClick = { history = index == 1 },
-                        label = { Text(label) }, modifier = Modifier.padding(end = 8.dp)
-                    )
+        val tabs = listOf("Send feedback", "My feedback")
+        val formScroll = rememberScrollState()
+        val historyScroll = rememberScrollState()
+        Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp).padding(top = 10.dp)) {
+            SectionTabs(tabs, if (history) tabs.last() else tabs.first()) { selected ->
+                focus.clearFocus()
+                history = selected == tabs.last()
+            }
+            Column(
+                modifier = Modifier.fillMaxWidth().weight(1f)
+                    .verticalScroll(if (history) historyScroll else formScroll).padding(vertical = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) content@{
+                if (history) {
+                    FeedbackHistory(thread)
+                    return@content
                 }
-            }
-            if (history) {
-                FeedbackHistory(thread)
-                return@Column
-            }
-            Text("Help us improve Lake Town Turf. Your feedback goes directly to the admin team.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text("What is it about?", style = MaterialTheme.typography.titleSmall)
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                categories.forEach { item ->
-                    FilterChip(
-                        enabled = !sending,
-                        selected = category == item,
-                        onClick = { category = item; result = null },
-                        label = { Text(item) },
-                    )
-                }
-            }
-            OutlinedTextField(
-                value = message,
-                onValueChange = { message = it.take(2000); result = null },
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text("Your feedback") },
-                placeholder = { Text("Tell us what happened or what could be better…") },
-                colors = com.example.laketownturf.ui.components.lttFieldColors(),
-                minLines = 5,
-                shape = MaterialTheme.shapes.medium,
-                readOnly = sending,
-                supportingText = { Text("${message.length}/2000") },
-            )
-            result?.let { Text(it, color = if (it.startsWith("Thanks")) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error) }
-            LTTButton(
-                text = "Send feedback",
-                isLoading = sending,
-                onClick = {
-                    focus.clearFocus()
-                    sending = true
-                    result = null
-                    scope.launch {
-                        try {
-                            val response = repository.submit(category, message)
-                            if (response.isSuccess) {
-                                message = ""
-                                result = "Thanks — your feedback has been sent."
-                            } else {
-                                result = "Could not send feedback. Please check your connection and try again."
-                            }
-                        } catch (_: Exception) {
-                            result = "Could not send feedback. Please check your connection and try again."
-                        } finally {
-                            sending = false
-                        }
+                Text("Help us improve Lake Town Turf. Your feedback goes directly to the admin team.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("What is it about?", style = MaterialTheme.typography.titleSmall)
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    categories.forEach { item ->
+                        FilterChip(
+                            enabled = !sending,
+                            selected = category == item,
+                            onClick = { category = item; result = null },
+                            label = { Text(item) },
+                        )
                     }
-                },
-                enabled = !sending && message.trim().length >= 5,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Spacer(Modifier.height(12.dp))
+                }
+                OutlinedTextField(
+                    value = message,
+                    onValueChange = { message = it.take(2000); result = null },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Your feedback") },
+                    placeholder = { Text("Tell us what happened or what could be better…") },
+                    colors = com.example.laketownturf.ui.components.lttFieldColors(),
+                    minLines = 5,
+                    shape = MaterialTheme.shapes.medium,
+                    readOnly = sending,
+                    supportingText = { Text("${message.length}/2000") },
+                )
+                result?.let { Text(it, color = if (it.startsWith("Thanks")) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error) }
+                LTTButton(
+                    text = "Send feedback",
+                    isLoading = sending,
+                    onClick = {
+                        focus.clearFocus()
+                        sending = true
+                        result = null
+                        scope.launch {
+                            try {
+                                val response = repository.submit(category, message)
+                                if (response.isSuccess) {
+                                    message = ""
+                                    result = "Thanks — your feedback has been sent."
+                                } else {
+                                    result = "Could not send feedback. Please check your connection and try again."
+                                }
+                            } catch (_: Exception) {
+                                result = "Could not send feedback. Please check your connection and try again."
+                            } finally {
+                                sending = false
+                            }
+                        }
+                    },
+                    enabled = !sending && message.trim().length >= 5,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(12.dp))
+            }
         }
     }
 }

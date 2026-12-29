@@ -1,12 +1,9 @@
 package com.example.laketownturf.ui.bookings
 
 import android.content.Intent
+import com.example.laketownturf.ui.components.SectionTabs
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -125,7 +122,7 @@ fun BookingsScreen(
                             }
                         }
                     }
-                    BookingFilterRow(selectedFilter) {
+                    SectionTabs(listOf("Upcoming", "Completed", "Cancelled"), selectedFilter) {
                         if (selectedFilter != it) {
                             listState.requestScrollToItem(0)
                             selectedFilter = it
@@ -166,28 +163,6 @@ fun BookingsScreen(
 private fun BookingSectionHeader(label: String) {
     Text(label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
         color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp))
-}
-
-@Composable
-private fun BookingFilterRow(selected: String, onSelected: (String) -> Unit) {
-    val cs = MaterialTheme.colorScheme
-    Row(
-        Modifier.fillMaxWidth().selectableGroup().padding(bottom = 10.dp).background(cs.surface, RoundedCornerShape(18.dp)).padding(3.dp),
-        horizontalArrangement = Arrangement.spacedBy(2.dp)
-    ) {
-        listOf("Upcoming", "Completed", "Cancelled").forEach { label ->
-            val active = label == selected
-            Box(
-                Modifier.weight(1f).heightIn(min = 48.dp).background(if (active) cs.primary.copy(alpha = 0.14f) else Color.Transparent, RoundedCornerShape(15.dp))
-                    .selectable(selected = active, role = Role.Tab, indication = null,
-                        interactionSource = remember { MutableInteractionSource() }) { onSelected(label) },
-                contentAlignment = Alignment.Center
-            ) {
-                Text(label, textAlign = TextAlign.Center, style = MaterialTheme.typography.labelLarge, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                    color = if (active) cs.primary else cs.onSurfaceVariant)
-            }
-        }
-    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
