@@ -124,9 +124,9 @@ fun BookingsScreen(
                     val link = uiState.deepLinkedBookingId
                     LaunchedEffect(link, selectedFilter, tickets) {
                         if (link != null) {
-                            val target = ordered.find { it.bookingId == link } ?: return@LaunchedEffect
+                            val target = ordered.find { it.bookingId == link || it.cashfreeOrderId == link } ?: return@LaunchedEffect
                             selectedFilter = target.filterName(now)
-                            val index = tickets.indexOfFirst { it.bookingId == link }
+                            val index = tickets.indexOfFirst { it.bookingId == target.bookingId }
                             if (index >= 0) {
                                 listState.scrollToItem(index)
                                 viewModel.clearDeepLinkedBooking()
@@ -160,7 +160,7 @@ fun BookingsScreen(
                                 val label = heading(index)
                                 if (label != null && label != heading(index - 1)) BookingSectionHeader(label)
                                 BookingCard(ticket, uiState.isCancelling, label == "Next booking",
-                                    viewModel::cancelBooking, onBookAgain)
+                                    { viewModel.cancelBooking(it, application) }, onBookAgain)
                             }
                         }
                     }

@@ -393,11 +393,16 @@ class HomeViewModel(
     private fun verifyAndBook(orderId: String) {
         val booking = pendingBooking
         if (booking == null) {
-            _uiState.update { it.copy(isBooking = false, error = "Check Bookings before trying again.") }
+            _uiState.update { it.copy(isBooking = false, paymentError = "Check Bookings before trying again.") }
             return
         }
 
-        val uid = authRepository.currentUser?.uid ?: return
+        val uid = authRepository.currentUser?.uid
+        if (uid == null) {
+            pendingBooking = null
+            _uiState.update { it.copy(isBooking = false, paymentError = "Sign in and check Bookings before trying again.") }
+            return
+        }
 
         viewModelScope.launch {
             val verified = ApiClient.verifyCashfreePayment(orderId)

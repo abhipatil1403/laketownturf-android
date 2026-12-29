@@ -67,7 +67,7 @@ class BookingsViewModel(
         _uiState.update { it.copy(deepLinkedBookingId = null) }
     }
 
-    fun cancelBooking(booking: Booking) {
+    fun cancelBooking(booking: Booking, application: android.content.Context) {
         if (_uiState.value.isCancelling) return
         val current = _uiState.value.bookings.find { it.bookingId == booking.bookingId }
         if (booking.uid != authRepository.currentUser?.uid || current != booking || booking.cancellationDeadline()?.isAfter(TurfClock.now()) != true) {
@@ -89,6 +89,14 @@ class BookingsViewModel(
             result.fold(
                 onSuccess = { status ->
                     _uiState.update { it.copy(isCancelling = false, cancelStatus = status, cancelledOrderId = booking.cashfreeOrderId) }
+                    val refund = if (status == "refunded") "Refund processed." else "Refund pending."
+                    val target = booking.cashfreeOrderId?.takeIf { it.isNotBlank() } ?: booking.bookingId
+                    com.example.laketownturf.service.showTurfNotification(
+                        application, "Booking cancelled",
+                        "${booking.date} at ${booking.startTime} · $refund",
+                        "laketownturf://bookings?bookingId=" + android.net.Uri.encode(target),
+                        "cancel:$target".hashCode()
+                    )
                 },
                 onFailure = { e ->
                     _uiState.update { it.copy(isCancelling = false, cancelError = ErrorMessageHelper.getFriendlyMessage(e)) }

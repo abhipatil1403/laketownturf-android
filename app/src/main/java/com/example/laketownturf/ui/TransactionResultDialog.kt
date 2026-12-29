@@ -11,26 +11,29 @@ import com.airbnb.lottie.compose.*
 import com.example.laketownturf.R
 
 @Composable
-fun TransactionResultDialog(success: Boolean, title: String, message: String, onClose: () -> Unit) {
+fun TransactionResultDialog(success: Boolean?, title: String, message: String, onClose: () -> Unit) {
     val cs = MaterialTheme.colorScheme
     AlertDialog(
-        onDismissRequest = { if (!success) onClose() },
+        onDismissRequest = { if (success == false) onClose() },
         icon = {
-            key(success) {
+            if (success == null) {
+                CircularProgressIndicator(Modifier.size(44.dp), color = cs.primary)
+            } else key(success) {
                 val composition by rememberLottieComposition(
                     LottieCompositionSpec.RawRes(if (success) R.raw.success_animation else R.raw.failure_animation)
                 )
                 val progress by animateLottieCompositionAsState(
                     composition, iterations = 1, clipSpec = LottieClipSpec.Progress(0f, 0.80f)
                 )
-                LottieAnimation(composition, progress = { progress },
+                if (composition == null) CircularProgressIndicator(Modifier.size(44.dp))
+                else LottieAnimation(composition, progress = { progress },
                     modifier = Modifier.size(if (success) 120.dp else 96.dp))
             }
         },
         title = { Text(title) },
         text = { Text(message) },
         confirmButton = {
-            TextButton(onClick = onClose) {
+            if (success != null) TextButton(onClick = onClose) {
                 Text(if (success) "Done" else "Close", color = if (success) cs.primary else cs.error)
             }
         },

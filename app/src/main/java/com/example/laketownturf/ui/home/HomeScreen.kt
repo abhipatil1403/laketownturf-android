@@ -119,15 +119,26 @@ fun HomeScreen(
     
     // Remove booking success snackbar, we will use a dialog instead.
     
-    if (uiState.bookingSuccess) {
-        com.example.laketownturf.ui.TransactionResultDialog(true, "Payment received",
-            "Your booking is pending office approval. Check its status in Bookings.") {
-            selectedSlotToBook = null
-            viewModel.clearBookingSuccess()
-        }
-    } else uiState.paymentError?.let { error ->
-        com.example.laketownturf.ui.TransactionResultDialog(false, "Payment update", error) {
-            viewModel.clearPaymentError()
+    val checkingPayment = uiState.isBooking && selectedSlotToBook == null
+    if (checkingPayment || uiState.bookingSuccess || uiState.paymentError != null) {
+        val success = uiState.bookingSuccess
+        com.example.laketownturf.ui.TransactionResultDialog(
+            success = if (checkingPayment) null else success,
+            title = when {
+                checkingPayment -> "Checking payment"
+                success -> "Payment received"
+                else -> "Payment update"
+            },
+            message = when {
+                checkingPayment -> "Please wait while we confirm your payment with Cashfree."
+                success -> "Your booking is pending office approval. Check its status in Bookings."
+                else -> uiState.paymentError.orEmpty()
+            }
+        ) {
+            if (success) {
+                selectedSlotToBook = null
+                viewModel.clearBookingSuccess()
+            } else viewModel.clearPaymentError()
         }
     }
 
@@ -149,6 +160,8 @@ fun HomeScreen(
                     orderId = order.orderId,
                     paymentSessionId = order.paymentSessionId,
                 )
+            } else {
+                PaymentManager.handleError(order.orderId, "Unable to open checkout.")
             }
             viewModel.clearPendingPaymentOrder()
         }
@@ -261,7 +274,7 @@ fun HomeScreen(
             allActiveUsers = activePlayers,
             onSavePlayer = viewModel::savePlayer,
             onRemoveSavedPlayer = viewModel::removeSavedPlayer,
-            onDismiss = { selectedSlotToBook = null },
+            onDismiss = { if (!uiState.isBooking) selectedSlotToBook = null },
             onConfirm = { players, guests, totalAmount ->
                 viewModel.bookSlot(selectedSlotToBook!!, players, guests, totalAmount)
             }
