@@ -1,5 +1,12 @@
 package com.example.laketownturf.ui.profile
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.material.icons.outlined.*
 import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -57,56 +64,105 @@ internal fun FeedbackHistory(thread: String?) {
     }
 }
 
-@Composable
-internal fun NotificationPreferences(back: () -> Unit) {
-    val options = mapOf("opening" to "Favourite slot openings", "deadline" to "Cancellation deadlines",
-        "match" to "Match reminders", "activity" to "Badges, streaks and milestones",
-        "engagement" to "Monthly recaps and comeback reminders", "feedback" to "Office replies")
-    var values by remember { mutableStateOf<Map<String, Boolean>?>(null) }
-    var saving by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
-    var attempt by remember { mutableIntStateOf(0) }
-    LaunchedEffect(attempt) {
-        error = false
-        try {
-            val prefs = ApiClient.memberRequest("preferences").getJSONObject("preferences")
-            values = options.keys.associateWith { prefs.optBoolean(it, true) }
-        } catch (_: Exception) { error = true }
+private data class AlertOption(val key: String, val title: String, val icon: ImageVector)
+
+private val alertOptions = listOf(
+    AlertOption("opening", "Favourite slot openings", Icons.Outlined.Star),
+    AlertOption("deadline", "Cancellation deadlines", Icons.Outlined.Schedule),
+    AlertOption("match", "Match reminders", Icons.Outlined.Event),
+    AlertOption("activity", "Badges, streaks and milestones", Icons.Outlined.EmojiEvents),
+    AlertOption("engagement", "Monthly recaps and comeback reminders", Icons.Outlined.Insights),
+    AlertOption("feedback", "Office replies", Icons.Outlined.ChatBubbleOutline)
+)
+
+// Owned by the signed-in navigation session so leaving this page does not cancel a save.
+internal class NotificationSettings(private val uid: String?) {
+    private val changes = kotlinx.coroutines.channels.Channel<Unit>(kotlinx.coroutines.channels.Channel.CONFLATED)
+    private var confirmed by mutableStateOf<Map<String, Boolean>?>(null)
+    private var edits by mutableStateOf<Map<String, Boolean>>(emptyMap())
+    var failed by mutableStateOf(false)
+        private set
+    val ready get() = confirmed != null
+    fun checked(key: String) = edits[key] ?: confirmed?.get(key) ?: true
+
+    fun observe(values: Map<String, Boolean>) {
+        confirmed = values
     }
-    androidx.activity.compose.BackHandler(enabled = saving) {}
-    ProfilePage("Notification preferences", { if (!saving) back() }) {
-        if (error) Text("Couldn’t sync settings. Check your connection.", color = MaterialTheme.colorScheme.error)
-        if (values == null) {
-            if (error) TextButton(onClick = { attempt++ }) { Text("Retry") }
-            else CircularProgressIndicator()
-        }
-        values?.let { current ->
-            Surface(shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(horizontal = 18.dp, vertical = 6.dp)) {
-                    options.forEach { (key,label) ->
-                        if (key != options.keys.first()) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .5f))
-                        Row(Modifier.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(label, Modifier.weight(1f).padding(end = 8.dp), style = MaterialTheme.typography.titleMedium)
-                            Switch(current.getValue(key), { values = current + (key to it) }, enabled = !saving)
-                        }
-                    }
-                }
+
+    fun toggle(key: String, value: Boolean) {
+        edits = edits + (key to value)
+        failed = false
+        changes.trySend(Unit)
+    }
+
+    suspend fun saveChanges() {
+        if (uid == null) return
+        for (signal in changes) {
+            val pending = edits
+            if (pending.isEmpty()) continue
+            val values = alertOptions.associate { it.key to checked(it.key) }
+            try {
+                ApiClient.memberRequest("save", JSONObject(values), uid)
+                confirmed = values
+                failed = false
+            } catch (cancel: kotlinx.coroutines.CancellationException) {
+                throw cancel
+            } catch (_: Exception) {
+                failed = true
             }
-            Text("Payment, refund and closure alerts stay on. Android notification permissions still apply.",
-                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Button(modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), enabled = !saving, onClick = {
-                saving = true
-                scope.launch {
-                    try {
-                        ApiClient.memberRequest("save", JSONObject(current))
-                        back()
-                    } catch (_: Exception) { error = true } finally { saving = false }
-                }
-            }) {
-                if (saving) CircularProgressIndicator(Modifier.size(20.dp)) else Text("Save preferences")
+            edits = edits.filter { (key, value) -> pending[key] != value }
+        }
+    }
+}
+
+@Composable
+internal fun ProfileSwitch(
+    label: String, value: String, icon: ImageVector, checked: Boolean,
+    enabled: Boolean = true, onChange: (Boolean) -> Unit
+) {
+    val cs = MaterialTheme.colorScheme
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = cs.surface),
+        shape = RoundedCornerShape(24.dp),
+        elevation = CardDefaults.cardElevation(0.dp)
+    ) {
+        Row(
+            Modifier.fillMaxWidth().toggleable(checked, enabled = enabled, role = Role.Switch, onValueChange = onChange)
+                .padding(horizontal = 20.dp, vertical = 16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(Modifier.size(48.dp).background(cs.primary.copy(alpha = .10f), CircleShape),
+                contentAlignment = Alignment.Center) {
+                Icon(icon, null, Modifier.size(24.dp), tint = cs.primary)
+            }
+            Spacer(Modifier.width(16.dp))
+            Column(Modifier.weight(1f).padding(end = 8.dp)) {
+                Text(label, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+                Text(value, style = MaterialTheme.typography.titleMedium, color = cs.onSurface)
+            }
+            Switch(checked = checked, onCheckedChange = null, enabled = enabled,
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = cs.primary, checkedTrackColor = cs.primary.copy(alpha = .3f),
+                    uncheckedThumbColor = cs.onSurfaceVariant, uncheckedTrackColor = cs.outline
+                ))
+        }
+    }
+}
+
+@Composable
+internal fun NotificationPreferences(settings: NotificationSettings, back: () -> Unit) {
+    ProfilePage("Notification preferences", back) {
+        if (settings.failed) Text("Couldn’t save your change. Check your connection and try again.",
+            color = MaterialTheme.colorScheme.error)
+        alertOptions.forEach { option ->
+            val checked = settings.checked(option.key)
+            ProfileSwitch(option.title, if (checked) "On" else "Off", option.icon, checked, settings.ready) {
+                settings.toggle(option.key, it)
             }
         }
+        Text("Payment, refund and closure alerts stay on. Android notification permissions still apply.",
+            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

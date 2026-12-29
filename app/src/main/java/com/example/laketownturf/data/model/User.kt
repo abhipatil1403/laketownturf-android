@@ -18,7 +18,8 @@ data class User(
     val fcmToken: String? = null,
     val revocationReason: String? = null,
     val createdAt: Long = System.currentTimeMillis(),
-    val savedPlayers: List<Player> = emptyList()
+    val savedPlayers: List<Player> = emptyList(),
+    val notificationPreferences: Map<String, Boolean> = emptyMap()
 )
 
 /** User type constants matching Firestore field values. */

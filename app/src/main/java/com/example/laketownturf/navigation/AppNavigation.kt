@@ -167,12 +167,17 @@ private fun PlayerGraph(
     val navController = rememberNavController()
     // Global real-time observer to kick out revoked users or admit approved users instantly
     val session by remember { authRepository.observeAuthState() }.collectAsState(authRepository.currentUser)
+    val notificationSettings = remember(session?.uid) {
+        com.example.laketownturf.ui.profile.NotificationSettings(session?.uid)
+    }
+    LaunchedEffect(notificationSettings) { notificationSettings.saveChanges() }
     LaunchedEffect(session?.uid) {
         val uid = session?.uid
         if (uid != null) {
             try {
                 users.value.observeUser(uid).collect { user ->
                     if (user != null) {
+                        notificationSettings.observe(user.notificationPreferences)
                         val currentRoute = navController.currentDestination?.route
                         if (user.status != UserStatus.ACTIVE) {
                             if (currentRoute?.startsWith(Routes.MAIN) == true) {
@@ -394,7 +399,7 @@ private fun PlayerGraph(
         }
 
         composable(Routes.NOTIFICATIONS) {
-            com.example.laketownturf.ui.profile.NotificationPreferences { navController.popBackStack() }
+            com.example.laketownturf.ui.profile.NotificationPreferences(notificationSettings) { navController.popBackStack() }
         }
         composable(Routes.OFFICE) {
             com.example.laketownturf.ui.profile.OfficeScreen { navController.popBackStack() }

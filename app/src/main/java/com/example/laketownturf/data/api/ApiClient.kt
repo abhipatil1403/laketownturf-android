@@ -12,9 +12,10 @@ import java.net.URL
 object ApiClient {
     private const val BASE_URL = "https://lake-town-turf-admin.netlify.app/.netlify/functions"
 
-    suspend fun memberRequest(action: String, preferences: JSONObject? = null): JSONObject = withContext(Dispatchers.IO) {
+    suspend fun memberRequest(action: String, preferences: JSONObject? = null, expectedUid: String? = null): JSONObject = withContext(Dispatchers.IO) {
         val auth = FirebaseAuth.getInstance()
         val user = auth.currentUser ?: error("Sign in required")
+        check(expectedUid == null || user.uid == expectedUid)
         val token = user.getIdToken(false).await().token ?: error("Sign in required")
         val connection = URL("$BASE_URL/member-updates").openConnection() as HttpURLConnection
         try {

@@ -461,56 +461,13 @@ fun ProfileScreen(
             Spacer(modifier = Modifier.height(16.dp))
 
             // Appearance Card — Dark/Light Toggle
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = cs.surface),
-                shape = RoundedCornerShape(24.dp),
-                elevation = CardDefaults.cardElevation(0.dp)
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(48.dp)
-                            .background(cs.primary.copy(alpha = 0.10f), CircleShape),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = if (isDarkMode) Icons.Outlined.DarkMode else Icons.Outlined.LightMode,
-                            contentDescription = null,
-                            tint = cs.primary,
-                            modifier = Modifier.size(24.dp),
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(16.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Appearance",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = cs.onSurfaceVariant,
-                        )
-                        Text(
-                            text = if (isDarkMode) "Dark mode" else "Light mode",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = cs.onSurface,
-                        )
-                    }
-                    Switch(
-                        checked = isDarkMode,
-                        onCheckedChange = { ThemePreference.setDarkMode(it) },
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = cs.primary,
-                            checkedTrackColor = cs.primary.copy(alpha = 0.3f),
-                            uncheckedThumbColor = cs.onSurfaceVariant,
-                            uncheckedTrackColor = cs.outline,
-                        ),
-                    )
-                }
-            }
+            ProfileSwitch(
+                label = "Appearance",
+                value = if (isDarkMode) "Dark mode" else "Light mode",
+                icon = if (isDarkMode) Icons.Outlined.DarkMode else Icons.Outlined.LightMode,
+                checked = isDarkMode,
+                onChange = { ThemePreference.setDarkMode(it) }
+            )
 
             Spacer(modifier = Modifier.height(32.dp))
 
