@@ -30,7 +30,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.navigation.NavGraph.Companion.findStartDestination
+import com.example.laketownturf.ui.profile.ProfileViewModel
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -227,6 +227,12 @@ private fun PlayerGraph(
     ) {
         // ── Auth Screens ──────────────────────────────────────────
 
+        listOf("privacy", "terms").forEach { page ->
+            composable(page) {
+                com.example.laketownturf.ui.profile.LegalScreen(page) { navController.popBackStack() }
+            }
+        }
+
         composable(Routes.SIGN_IN) {
             val signInViewModel: SignInViewModel = viewModel()
 
@@ -271,6 +277,7 @@ private fun PlayerGraph(
                     }
                 },
                 onEnableReminders = onEnableProfileReminders,
+                onLegal = { navController.navigate(it) },
             )
         }
 
@@ -389,12 +396,14 @@ private fun PlayerGraph(
         
         composable(Routes.FAVORITES) {
             com.example.laketownturf.ui.profile.FavoritesScreen(
+                viewModel = viewModel(mainOwner(navController)),
                 onNavigateBack = { navController.popBackStack() }
             )
         }
         
         composable(Routes.ANALYTICS, deepLinks = listOf(navDeepLink { uriPattern = "laketownturf://analytics" })) {
             com.example.laketownturf.ui.profile.AnalyticsScreen(
+                viewModel = viewModel(mainOwner(navController)),
                 onNavigateBack = { navController.popBackStack() }
             )
         }
@@ -403,7 +412,7 @@ private fun PlayerGraph(
             com.example.laketownturf.ui.profile.NotificationPreferences(notificationSettings) { navController.popBackStack() }
         }
         composable(Routes.OFFICE) {
-            com.example.laketownturf.ui.profile.OfficeScreen { navController.popBackStack() }
+            com.example.laketownturf.ui.profile.OfficeScreen(viewModel<ProfileViewModel>(mainOwner(navController))) { navController.popBackStack() }
         }
         composable(Routes.FEEDBACK + "?thread={thread}",
             arguments = listOf(androidx.navigation.navArgument("thread") { type = androidx.navigation.NavType.StringType; nullable = true; defaultValue = null }),
@@ -414,6 +423,13 @@ private fun PlayerGraph(
     }
 }
 
+// Reuse live screen data until the signed-in Home entry is removed.
+@Composable
+private fun mainOwner(nav: NavHostController): androidx.lifecycle.ViewModelStoreOwner {
+    val local = checkNotNull(androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner.current)
+    return remember(local) { runCatching { nav.getBackStackEntry(Routes.HOME_ROUTE) }.getOrNull() ?: local }
+}
+
 @Composable
 private fun MainScreenWithBottomNav(
     navController: NavHostController,
@@ -422,64 +438,51 @@ private fun MainScreenWithBottomNav(
     deepLinkSlotId: String? = null,
     deepLinkBookingId: String? = null
 ) {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val activity = remember(context) {
-        generateSequence(context) { (it as? android.content.ContextWrapper)?.baseContext }
-            .filterIsInstance<android.app.Activity>().firstOrNull()
+    val owner = mainOwner(navController)
+    val home = currentTab == BottomNavItem.HOME
+    var exitArmed by remember { mutableStateOf(false) }
+    val currentEntry by navController.currentBackStackEntryAsState()
+    val atRoot = currentEntry?.destination?.route == Routes.HOME_ROUTE
+    LaunchedEffect(exitArmed, atRoot) {
+        if (exitArmed && atRoot) kotlinx.coroutines.delay(2000)
+        exitArmed = false
     }
-    var exitDeadline by remember(currentTab) { mutableStateOf(0L) }
-    val prompt = remember(context) {
-        android.widget.Toast.makeText(context, "Press back again to exit", android.widget.Toast.LENGTH_SHORT)
+    // Let Android handle the second gesture and its predictive launcher preview.
+    androidx.activity.compose.BackHandler(enabled = home && atRoot && !exitArmed) {
+        exitArmed = true
     }
-    androidx.compose.runtime.DisposableEffect(prompt) {
-        onDispose { prompt.cancel() }
-    }
-    androidx.activity.compose.BackHandler {
-        if (currentTab != BottomNavItem.HOME) {
-            if (!navController.popBackStack(Routes.HOME_ROUTE, inclusive = false)) {
-                navController.navigate(Routes.HOME) {
-                    popUpTo(navController.graph.id)
-                    launchSingleTop = true
-                }
-            }
-        } else {
-            val now = android.os.SystemClock.elapsedRealtime()
-            if (now < exitDeadline) {
-                prompt.cancel()
-                activity?.finish()
-            } else {
-                exitDeadline = now + 2000L
-                prompt.show()
-            }
-        }
+    // NavHost handles normal tab gestures. A standalone deep link may lack Home.
+    val missingHome = !home && navController.previousBackStackEntry?.destination?.route != Routes.HOME_ROUTE
+    androidx.activity.compose.BackHandler(enabled = missingHome) {
+        navController.navigate(Routes.HOME) { popUpTo(navController.graph.id) }
     }
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
+        snackbarHost = {
+            if (exitArmed && atRoot) {
+                androidx.compose.material3.Surface(
+                    modifier = Modifier.padding(12.dp),
+                    shape = MaterialTheme.shapes.extraLarge,
+                    color = MaterialTheme.colorScheme.inverseSurface,
+                    contentColor = MaterialTheme.colorScheme.inverseOnSurface
+                ) {
+                    Text("Press back again to exit", Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+                        style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+        },
         bottomBar = {
-            AppBottomBar(
-                currentRoute = currentTab.route,
-                onItemClick = { item ->
-                    if (currentTab.route == item.route) {
-                        // Reset tab state on re-selection
-                        val routeToPop = when(item) {
-                            BottomNavItem.HOME -> Routes.HOME_ROUTE
-                            BottomNavItem.BOOKINGS -> Routes.BOOKINGS_ROUTE
-                            BottomNavItem.PROFILE -> Routes.PROFILE
-                        }
-                        navController.popBackStack(routeToPop, inclusive = true, saveState = false)
-                        navController.navigate(item.route)
-                    } else {
-                        navController.navigate(item.route) {
-                            // Pop up to the start destination to avoid building up a large stack
-                            popUpTo(navController.graph.findStartDestination().id) {
-                                saveState = true
-                            }
-                            launchSingleTop = true
-                            restoreState = true
-                        }
+            AppBottomBar(currentRoute = currentTab.route, onItemClick = { item ->
+                if (item == BottomNavItem.HOME && !missingHome) {
+                    navController.popBackStack(Routes.HOME_ROUTE, false, saveState = true)
+                } else {
+                    navController.navigate(item.route) {
+                        popUpTo(Routes.HOME_ROUTE) { saveState = true }
+                        launchSingleTop = true
+                        restoreState = true
                     }
                 }
-            )
+            })
         }
     ) { padding ->
         // Consume padding
@@ -490,12 +493,13 @@ private fun MainScreenWithBottomNav(
                     deepLinkSlotId = deepLinkSlotId
                 )
                 BottomNavItem.BOOKINGS -> BookingsScreen(
+                    viewModel = viewModel(owner),
                     deepLinkBookingId = deepLinkBookingId,
                     onNavigateToReceipt = { /* unused */ },
                     onBookAgain = { booking ->
                         com.example.laketownturf.utils.SharedBookingState.pendingRebookData = booking
                         navController.navigate(Routes.HOME) {
-                            popUpTo(navController.graph.findStartDestination().id) {
+                            popUpTo(Routes.HOME_ROUTE) {
                                 saveState = true
                             }
                             launchSingleTop = true
@@ -504,6 +508,8 @@ private fun MainScreenWithBottomNav(
                     }
                 )
                 BottomNavItem.PROFILE -> ProfileScreen(
+                    viewModel = viewModel(owner),
+                    onLegal = { navController.navigate(it) },
                     onLogout = {
                         AuthRepository().signOut()
                         navController.navigate(Routes.SIGN_IN) {

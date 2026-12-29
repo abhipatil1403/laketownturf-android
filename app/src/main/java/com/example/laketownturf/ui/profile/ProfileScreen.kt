@@ -46,9 +46,6 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import com.example.laketownturf.ui.components.ActionContent
 import androidx.compose.runtime.Composable
-import android.content.Intent
-import android.net.Uri
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -86,6 +83,7 @@ import androidx.compose.ui.draw.clip
 @Composable
 fun ProfileScreen(
     onLogout: () -> Unit,
+    onLegal: (String) -> Unit,
     onNavigateToFavorites: () -> Unit = {},
     onNavigateToAnalytics: () -> Unit = {},
     onPreferences: () -> Unit = {},
@@ -96,7 +94,6 @@ fun ProfileScreen(
     val uiState by viewModel.uiState.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
     val cs = MaterialTheme.colorScheme
-    val context = LocalContext.current
     val keyboardController = LocalSoftwareKeyboardController.current
     val editFocusRequester = remember { FocusRequester() }
     val isDarkMode by ThemePreference.isDarkMode.collectAsState()
@@ -480,12 +477,8 @@ fun ProfileScreen(
             ) {
                 Column(modifier = Modifier.padding(vertical = 8.dp)) {
                     ProfileLink("Notification preferences", onPreferences)
-                    ProfileLink("Privacy Policy", {
-                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://lake-town-turf-admin.netlify.app/privacy")))
-                    })
-                    ProfileLink("Terms of Service", {
-                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://lake-town-turf-admin.netlify.app/terms")))
-                    })
+                    ProfileLink("Privacy Policy", { onLegal("privacy") })
+                    ProfileLink("Terms of Service", { onLegal("terms") })
                     ProfileLink(androidx.compose.ui.res.stringResource(com.example.laketownturf.R.string.feedback), onNavigateToFeedback)
                     ProfileLink(androidx.compose.ui.res.stringResource(com.example.laketownturf.R.string.contact_office), onOffice, false)
                 }

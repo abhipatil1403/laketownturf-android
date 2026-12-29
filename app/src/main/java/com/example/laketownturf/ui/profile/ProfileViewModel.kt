@@ -29,6 +29,7 @@ data class ProfileUiState(
     val photoUrl: String? = null,
     val settings: com.example.laketownturf.data.repository.AppSettings = com.example.laketownturf.data.repository.AppSettings(),
     val stats: UserStats = playingStats(emptyList()),
+    val settingsReady: Boolean = false,
     val loadingStats: Boolean = true,
     val statsFailed: Boolean = false,
     val savedPlayers: List<com.example.laketownturf.data.model.Player> = emptyList()
@@ -56,7 +57,7 @@ class ProfileViewModel(
             // Recompute when a slot finishes or the date changes, without re-reading Firestore.
             combine(bookingRepository.getUserBookingsFlow(uid), TurfClock.minutes,
                 com.example.laketownturf.data.repository.SettingsRepository().observeSettings()) { result, minute, settings ->
-                _uiState.update { it.copy(settings = settings) }
+                _uiState.update { it.copy(settings = settings, settingsReady = true) }
                 withContext(Dispatchers.Default) {
                     result.map { bookings -> playingStats(bookings, minute, settings) }
                 }

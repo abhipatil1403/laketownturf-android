@@ -43,6 +43,7 @@ import com.example.laketownturf.ui.components.LTTTextField
 fun CompleteProfileScreen(
     viewModel: CompleteProfileViewModel,
     onProfileComplete: () -> Unit,
+    onLegal: (String) -> Unit,
     onSignOut: () -> Unit,
     onEnableReminders: () -> Unit = {},
 ) {
@@ -185,7 +186,7 @@ fun CompleteProfileScreen(
                 val annotatedString = buildAnnotatedString {
                     append("I agree to the ")
 
-                    pushLink(LinkAnnotation.Url("https://lake-town-turf-admin.netlify.app/terms"))
+                    pushLink(LinkAnnotation.Clickable("terms") { onLegal("terms") })
                     withStyle(style = SpanStyle(color = cs.primary, fontWeight = FontWeight.Bold)) {
                         append("Terms of Service")
                     }
@@ -193,7 +194,7 @@ fun CompleteProfileScreen(
 
                     append(" and ")
 
-                    pushLink(LinkAnnotation.Url("https://lake-town-turf-admin.netlify.app/privacy"))
+                    pushLink(LinkAnnotation.Clickable("privacy") { onLegal("privacy") })
                     withStyle(style = SpanStyle(color = cs.primary, fontWeight = FontWeight.Bold)) {
                         append("Privacy Policy")
                     }

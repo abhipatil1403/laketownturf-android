@@ -15,7 +15,6 @@ import androidx.compose.material.icons.outlined.Phone
 import androidx.compose.ui.platform.LocalContext
 import android.content.Intent
 import android.net.Uri
-import com.example.laketownturf.data.repository.SettingsRepository
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -189,7 +188,7 @@ internal fun NotificationPreferences(settings: NotificationSettings, back: () ->
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ProfilePage(title: String, back: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+internal fun ProfilePage(title: String, back: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     Scaffold(topBar = {
         TopAppBar(title = { Text(title, style = MaterialTheme.typography.titleLarge) },
             navigationIcon = { IconButton(onClick = back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
@@ -202,11 +201,11 @@ private fun ProfilePage(title: String, back: () -> Unit, content: @Composable Co
 }
 
 @Composable
-internal fun OfficeScreen(back: () -> Unit) {
+internal fun OfficeScreen(profile: ProfileViewModel, back: () -> Unit) {
     val context = LocalContext.current
-    val settings by remember { SettingsRepository().observeSettings() }.collectAsState(initial = null)
+    val state by profile.uiState.collectAsState()
     ProfilePage("Contact office", back) {
-        val office = settings
+        val office = state.settings.takeIf { state.settingsReady }
         if (office == null) CircularProgressIndicator()
         else {
             val contacts = listOf("Phone" to office.officePhone, "Email" to office.officeEmail).filter { it.second.isNotBlank() }
