@@ -26,7 +26,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import coil.compose.SubcomposeAsyncImage
-import com.example.laketownturf.ui.components.ActionContent
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.laketownturf.data.model.*
 import com.example.laketownturf.utils.*
@@ -52,6 +51,38 @@ fun BookingsScreen(
     val application = androidx.compose.ui.platform.LocalContext.current.applicationContext
     LaunchedEffect(application) { com.example.laketownturf.utils.PdfReceiptGenerator.warmTemplate(application) }
     LaunchedEffect(uiState.error) { uiState.error?.let { snackbarHostState.showSnackbar("Error: $it") } }
+    // Firestore can remove the card before the cancellation write is acknowledged.
+    var backgroundCancellation by remember(uiState.isCancelling) { mutableStateOf(false) }
+    if (uiState.isCancelling && !backgroundCancellation) {
+        var slow by remember { mutableStateOf(false) }
+        var allowBackground by remember { mutableStateOf(false) }
+        LaunchedEffect(Unit) {
+            kotlinx.coroutines.delay(15000)
+            slow = true
+            // Firestore writes can wait indefinitely for connectivity.
+            kotlinx.coroutines.delay(45000)
+            allowBackground = true
+        }
+        AlertDialog(
+            onDismissRequest = {},
+            properties = androidx.compose.ui.window.DialogProperties(
+                dismissOnBackPress = false, dismissOnClickOutside = false
+            ),
+            icon = { CircularProgressIndicator(Modifier.size(40.dp), color = cs.primary) },
+            title = { Text("Cancelling booking") },
+            text = { Text(if (allowBackground) "Confirmation is taking longer than usual. You can check Bookings later. Please don’t submit another request."
+                else if (slow) "Still waiting for confirmation. Check your connection and keep this screen open."
+                else "Please wait while we confirm your cancellation and refund request.") },
+            confirmButton = {
+                if (allowBackground) TextButton(onClick = { backgroundCancellation = true }) {
+                    Text("Check later")
+                }
+            },
+            containerColor = cs.surface,
+            titleContentColor = cs.onSurface,
+            textContentColor = cs.onSurfaceVariant
+        )
+    }
     uiState.cancelStatus?.let { initial ->
         val status = uiState.bookings.firstOrNull {
             uiState.cancelledOrderId != null && it.cashfreeOrderId == uiState.cancelledOrderId &&
@@ -129,8 +160,7 @@ fun BookingsScreen(
                                 val label = heading(index)
                                 if (label != null && label != heading(index - 1)) BookingSectionHeader(label)
                                 BookingCard(ticket, uiState.isCancelling, label == "Next booking",
-                                    viewModel::cancelBooking, onBookAgain,
-                                    cancellationFinished = uiState.cancelError != null || uiState.cancelStatus != null)
+                                    viewModel::cancelBooking, onBookAgain)
                             }
                         }
                     }
@@ -171,8 +201,7 @@ private fun BookingFilterRow(selected: String, onSelected: (String) -> Unit) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun BookingCard(booking: Booking, isCancelling: Boolean, featured: Boolean = false,
-    onCancel: (Booking) -> Unit, onBookAgain: (Booking) -> Unit = {},
-    cancellationFinished: Boolean = false) {
+    onCancel: (Booking) -> Unit, onBookAgain: (Booking) -> Unit = {}) {
     val cs = MaterialTheme.colorScheme
     val minute by TurfClock.minutes.collectAsState()
     val second by TurfClock.seconds.collectAsState()
@@ -186,14 +215,15 @@ fun BookingCard(booking: Booking, isCancelling: Boolean, featured: Boolean = fal
     val isConfirmed = booking.status == BookingStatus.CONFIRMED
     val statusColor = when { isCancelled -> cs.error; liveStatus in listOf("ENDED", "COMPLETED") -> cs.onSurfaceVariant; isConfirmed -> cs.primary; else -> cs.secondary }
     val statusLabel = when (liveStatus) { "IN PLAY" -> "In play"; "ENDED", "COMPLETED" -> "Completed"; "CANCELLED" -> "Cancelled"; "PENDING" -> "Pending"; else -> "Confirmed" }
-    var showCancelDialog by remember(canCancel, cancellationFinished) { mutableStateOf(false) }
+    var showCancelDialog by remember(canCancel, isCancelling) { mutableStateOf(false) }
     if (showCancelDialog && canCancel) AlertDialog(onDismissRequest = { if (!isCancelling) showCancelDialog = false },
         title = { Text("Cancel booking?") }, text = { Text("Cancelling will request a refund to your original payment method. This cannot be undone.") },
         confirmButton = {
-            TextButton(onClick = { onCancel(booking) }, enabled = !isCancelling) {
-                ActionContent("Cancel booking", isCancelling, cs.error) {
-                    Text("Cancel booking", color = cs.error)
-                }
+            TextButton(onClick = {
+                showCancelDialog = false
+                onCancel(booking)
+            }, enabled = !isCancelling) {
+                Text("Cancel booking", color = cs.error)
             }
         },
         dismissButton = { TextButton(onClick = { showCancelDialog = false }, enabled = !isCancelling) { Text("Keep booking") } },

@@ -213,6 +213,8 @@ object ApiClient {
         try {
             val url = URL("$BASE_URL/notify-waitlist")
             val connection = url.openConnection() as HttpURLConnection
+            connection.connectTimeout = 10000
+            connection.readTimeout = 15000
             connection.requestMethod = "POST"
             connection.setRequestProperty("Content-Type", "application/json")
             connection.doOutput = true

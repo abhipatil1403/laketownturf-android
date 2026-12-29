@@ -68,14 +68,24 @@ class BookingsViewModel(
     }
 
     fun cancelBooking(booking: Booking) {
+        if (_uiState.value.isCancelling) return
         val current = _uiState.value.bookings.find { it.bookingId == booking.bookingId }
         if (booking.uid != authRepository.currentUser?.uid || current != booking || booking.cancellationDeadline()?.isAfter(TurfClock.now()) != true) {
             _uiState.update { it.copy(cancelError = "This booking can no longer be cancelled.") }
             return
         }
+        _uiState.update { it.copy(isCancelling = true, cancelError = null, cancelStatus = null) }
         viewModelScope.launch {
-            _uiState.update { it.copy(isCancelling = true, cancelError = null) }
             val result = bookingRepository.cancelBooking(booking)
+            if (result.isSuccess) {
+                // Waitlist delivery is independent of the committed cancellation.
+                viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                    com.example.laketownturf.data.api.ApiClient.notifyWaitlist(
+                        booking.slotId, booking.date, booking.startTime, booking.endTime
+                    )
+                }
+            }
+            if (authRepository.currentUser?.uid != booking.uid) return@launch
             result.fold(
                 onSuccess = { status ->
                     _uiState.update { it.copy(isCancelling = false, cancelStatus = status, cancelledOrderId = booking.cashfreeOrderId) }

@@ -14,8 +14,8 @@ android {
         applicationId = "com.example.laketownturf"
         minSdk = 26
         targetSdk = 36
-        versionCode = 33
-        versionName = "1.4.15"
+        versionCode = 34
+        versionName = "1.4.16"
     }
 
     buildTypes {

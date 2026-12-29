@@ -258,14 +258,6 @@ class BookingRepository {
                 batch.delete(occupancy.document(booking.bookingId))
             }.await()
             
-            // Notify waitlist users via Netlify function
-            com.example.laketownturf.data.api.ApiClient.notifyWaitlist(
-                slotId = booking.slotId,
-                date = booking.date,
-                startTime = booking.startTime,
-                endTime = booking.endTime
-            )
-
             Result.success(refundStatus)
         } catch (e: Exception) {
             Result.failure(e)
