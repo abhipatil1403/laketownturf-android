@@ -34,15 +34,16 @@ fun TransactionResultDialog(
     ) {
         // Size the window independently of the current animation, copy and actions.
         Surface(
-            modifier = Modifier.widthIn(max = 360.dp).fillMaxWidth().height(368.dp),
+            modifier = Modifier.widthIn(max = 360.dp).fillMaxWidth().height(264.dp),
             shape = MaterialTheme.shapes.extraLarge,
             color = cs.surface
         ) {
             Column(
-                Modifier.padding(horizontal = 24.dp, vertical = 16.dp),
+                Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Box(Modifier.fillMaxWidth().weight(1f).heightIn(max = 120.dp),
+                Box(Modifier.fillMaxWidth().height(84.dp),
                     contentAlignment = Alignment.Center) {
                     if (success == null) {
                         CircularProgressIndicator(Modifier.size(44.dp))
@@ -55,12 +56,12 @@ fun TransactionResultDialog(
                         )
                         if (composition == null) CircularProgressIndicator(Modifier.size(44.dp))
                         else LottieAnimation(composition, progress = { progress },
-                            modifier = Modifier.size(if (success) 120.dp else 96.dp))
+                            modifier = Modifier.requiredSize(if (success) 120.dp else 96.dp))
                     }
                 }
                 key(title, message) {
                     Column(
-                        Modifier.fillMaxWidth().weight(1.35f).verticalScroll(rememberScrollState()),
+                        Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text(title, style = MaterialTheme.typography.headlineSmall,
@@ -70,14 +71,16 @@ fun TransactionResultDialog(
                             color = cs.onSurfaceVariant, textAlign = TextAlign.Center)
                     }
                 }
-                Box(Modifier.fillMaxWidth().height(48.dp), contentAlignment = Alignment.CenterEnd) {
-                    val label = when (success) {
-                        true -> "Done"
-                        false -> "Close"
-                        null -> pendingAction
-                    }
-                    if (label != null) TextButton(onClick = onClose) {
-                        Text(label, color = if (success == false) cs.error else cs.primary)
+                val label = when (success) {
+                    true -> "Done"
+                    false -> "Close"
+                    null -> pendingAction
+                }
+                if (label != null) {
+                    Box(Modifier.fillMaxWidth().height(48.dp), contentAlignment = Alignment.CenterEnd) {
+                        TextButton(onClick = onClose) {
+                            Text(label, color = if (success == false) cs.error else cs.primary)
+                        }
                     }
                 }
             }
