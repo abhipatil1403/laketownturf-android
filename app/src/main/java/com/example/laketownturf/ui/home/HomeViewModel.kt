@@ -51,6 +51,7 @@ data class HomeUiState(
     val bookingSuccess: Boolean = false,
     val error: String? = null,
     val paymentError: String? = null,
+    val retryBooking: PendingBooking? = null,
     val isMaintenanceActive: Boolean = false,
     val maintenanceMessage: String? = null,
     val pendingPaymentOrder: PaymentOrderInfo? = null,
@@ -78,7 +79,8 @@ class HomeViewModel(
     private var watched = emptyMap<LocalDate, WeeklySchedule>()
     private var week = emptyMap<LocalDate, List<Slot>>()
     private var pendingBooking: PendingBooking? = null
-    private var lastBookingAttemptTime: Long = 0L
+    private var activeOrderId: String? = null
+    private var releasingLock: Job? = null
 
     private var currentSettings: com.example.laketownturf.data.repository.AppSettings? = null
     private data class Preferences(
@@ -156,28 +158,44 @@ class HomeViewModel(
     private fun listenToPaymentResults() {
         viewModelScope.launch {
             PaymentManager.paymentResult.collect { result ->
+                val active = activeOrderId ?: return@collect
                 when (result) {
                     is PaymentResult.Success -> {
+                        if (result.orderId != active) return@collect
+                        activeOrderId = null
                         verifyAndBook(result.orderId)
                     }
                     is PaymentResult.Error -> {
-                        _uiState.update { it.copy(isBooking = false, paymentError = "Payment not completed. ${result.description.orEmpty()}") }
-                        
-                        // Release lock on failure
+                        if (!result.orderId.isNullOrBlank() && result.orderId != active) return@collect
+                        activeOrderId = null
                         val booking = pendingBooking
+                        pendingBooking = null
                         val uid = authRepository.currentUser?.uid
                         if (booking != null && uid != null) {
-                            bookingRepository.releaseSlotLock(booking.slot.slotId, uid)
+                            releaseReservation(booking.slot.slotId, uid)
                         }
-                        pendingBooking = null
+                        _uiState.update { it.copy(isBooking = false, retryBooking = booking,
+                            paymentError = "Payment wasn’t confirmed. If money was deducted, check Bookings before retrying.") }
                     }
                 }
             }
         }
     }
 
+    private fun releaseReservation(slotId: String, uid: String) {
+        releasingLock = viewModelScope.launch { bookingRepository.releaseSlotLock(slotId, uid) }
+    }
+
+    fun retryPayment() {
+        val state = _uiState.value
+        val booking = state.retryBooking ?: return
+        clearPaymentError()
+        if (state.currentUserId != authRepository.currentUser?.uid) return
+        bookSlot(booking.slot, booking.players, booking.guests, booking.totalAmount)
+    }
+
     fun clearPaymentError() {
-        _uiState.update { it.copy(paymentError = null) }
+        _uiState.update { it.copy(paymentError = null, retryBooking = null) }
     }
 
     private fun observeSettings() {
@@ -308,18 +326,13 @@ class HomeViewModel(
             _uiState.update { it.copy(error = "This slot has changed. Please select an available time.") }
             return
         }
-        val now = System.currentTimeMillis()
-        if (now - lastBookingAttemptTime < 10000) {
-            _uiState.update { it.copy(error = "Please wait a few seconds before trying again.") }
-            return
-        }
-        lastBookingAttemptTime = now
-
         _uiState.update { it.copy(isBooking = true, error = null, paymentError = null) }
         pendingBooking = PendingBooking(slot, players, guests, totalAmount)
 
         viewModelScope.launch {
             try {
+                // A late release from a failed checkout must not delete the retry lock.
+                releasingLock?.join()
                 // Reserve the slot before the server creates a Cashfree order.
                 val reserveResult = bookingRepository.reserveSlotForPayment(slot.slotId, uid)
                 if (reserveResult.isFailure) {
@@ -333,6 +346,7 @@ class HomeViewModel(
                 val order = ApiClient.createCashfreeOrder(slot.slotId, slot.endTime, totalAmount, players, guests)
                 
                 if (!slot.isPast() && !_uiState.value.isMaintenanceActive) {
+                    activeOrderId = order.orderId
                     _uiState.update { it.copy(
                         pendingPaymentOrder = PaymentOrderInfo(
                             orderId = order.orderId,
@@ -342,12 +356,12 @@ class HomeViewModel(
                 } else {
                     _uiState.update { it.copy(isBooking = false, paymentError = "This slot is no longer available. Please refresh.") }
                     pendingBooking = null
-                    bookingRepository.releaseSlotLock(slot.slotId, uid)
+                    releaseReservation(slot.slotId, uid)
                 }
             } catch (e: Exception) {
                 _uiState.update { it.copy(isBooking = false, paymentError = "Failed to initiate payment: ${e.message}") }
                 pendingBooking = null
-                bookingRepository.releaseSlotLock(slot.slotId, uid)
+                releaseReservation(slot.slotId, uid)
             }
         }
     }

@@ -22,6 +22,7 @@ fun TransactionResultDialog(
     title: String,
     message: String,
     pendingAction: String? = null,
+    onRetry: (() -> Unit)? = null,
     onClose: () -> Unit
 ) {
     val cs = MaterialTheme.colorScheme
@@ -77,9 +78,13 @@ fun TransactionResultDialog(
                     null -> pendingAction
                 }
                 if (label != null) {
-                    Box(Modifier.fillMaxWidth().height(48.dp), contentAlignment = Alignment.CenterEnd) {
+                    Row(Modifier.fillMaxWidth().height(48.dp),
+                        horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
                         TextButton(onClick = onClose) {
-                            Text(label, color = if (success == false) cs.error else cs.primary)
+                            Text(label, color = if (success == false && onRetry == null) cs.error else cs.primary)
+                        }
+                        if (onRetry != null) {
+                            Button(onClick = onRetry) { Text("Retry payment") }
                         }
                     }
                 }

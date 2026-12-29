@@ -125,6 +125,7 @@ fun HomeScreen(
         val success = uiState.bookingSuccess
         com.example.laketownturf.ui.TransactionResultDialog(
             success = if (checkingPayment) null else success,
+            onRetry = if (uiState.retryBooking != null) viewModel::retryPayment else null,
             title = when {
                 checkingPayment -> "Checking payment"
                 success -> "Payment received"
