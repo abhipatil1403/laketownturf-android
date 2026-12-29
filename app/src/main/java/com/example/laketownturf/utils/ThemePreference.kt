@@ -14,14 +14,14 @@ object ThemePreference {
     private const val PREFS_NAME = "ltt_theme_prefs"
     private const val KEY_DARK_MODE = "is_dark_mode"
 
-    private val _isDarkMode = MutableStateFlow(true)
+    private val _isDarkMode = MutableStateFlow(false)
     val isDarkMode: StateFlow<Boolean> = _isDarkMode.asStateFlow()
 
     private var prefs: SharedPreferences? = null
 
     fun init(context: Context) {
         prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        _isDarkMode.value = prefs?.getBoolean(KEY_DARK_MODE, true) ?: true
+        _isDarkMode.value = prefs?.getBoolean(KEY_DARK_MODE, false) ?: false
     }
 
     fun setDarkMode(enabled: Boolean) {

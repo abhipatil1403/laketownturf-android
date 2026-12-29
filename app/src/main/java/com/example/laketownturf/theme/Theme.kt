@@ -79,7 +79,7 @@ private val LTTShapes = Shapes(
 
 @Composable
 fun LakeTownTurfTheme(
-    isDarkTheme: Boolean = true,
+    isDarkTheme: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val colorScheme = if (isDarkTheme) LTTDarkColorScheme else LTTLightColorScheme
