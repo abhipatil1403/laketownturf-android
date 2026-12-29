@@ -89,6 +89,11 @@ class MainActivity : ComponentActivity(), CFCheckoutResponseCallback {
     private fun showApp(session: LaunchSession) {
         setContent {
             val isDark by ThemePreference.isDarkMode.collectAsState()
+            // The in-app theme can differ from Android's system appearance.
+            androidx.compose.runtime.SideEffect {
+                androidx.core.view.WindowCompat.getInsetsController(window, window.decorView)
+                    .isAppearanceLightStatusBars = !isDark
+            }
 
             LakeTownTurfTheme(isDarkTheme = isDark) {
                 Surface(
