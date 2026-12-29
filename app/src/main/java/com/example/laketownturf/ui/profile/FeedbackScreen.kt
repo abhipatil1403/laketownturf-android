@@ -39,7 +39,8 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun FeedbackScreen(onNavigateBack: () -> Unit) {
+fun FeedbackScreen(onNavigateBack: () -> Unit, thread: String? = null) {
+    var history by rememberSaveable(thread) { mutableStateOf(thread != null) }
     val categories = listOf("Suggestion", "Issue", "Booking", "Other")
     var category by rememberSaveable { mutableStateOf(categories.first()) }
     var message by rememberSaveable { mutableStateOf("") }
@@ -63,6 +64,18 @@ fun FeedbackScreen(onNavigateBack: () -> Unit) {
             modifier = Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth()) {
+                listOf("Send feedback", "My feedback").forEachIndexed { index, label ->
+                    androidx.compose.material3.FilterChip(
+                        selected = history == (index == 1), onClick = { history = index == 1 },
+                        label = { Text(label) }, modifier = Modifier.padding(end = 8.dp)
+                    )
+                }
+            }
+            if (history) {
+                FeedbackHistory(thread)
+                return@Column
+            }
             Text("Help us improve Lake Town Turf. Your feedback goes directly to the admin team.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text("What is it about?", style = MaterialTheme.typography.titleSmall)
             FlowRow(

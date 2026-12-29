@@ -391,8 +391,11 @@ private fun PlayerGraph(
             )
         }
 
-        composable(Routes.FEEDBACK) {
-            FeedbackScreen(onNavigateBack = { navController.popBackStack() })
+        composable(Routes.FEEDBACK + "?thread={thread}",
+            arguments = listOf(androidx.navigation.navArgument("thread") { type = androidx.navigation.NavType.StringType; nullable = true; defaultValue = null }),
+            deepLinks = listOf(navDeepLink { uriPattern = "laketownturf://feedback?thread={thread}" })
+        ) { entry ->
+            FeedbackScreen(thread = entry.arguments?.getString("thread"), onNavigateBack = { navController.popBackStack() })
         }
     }
 }

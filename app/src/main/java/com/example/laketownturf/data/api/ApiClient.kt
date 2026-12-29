@@ -12,6 +12,29 @@ import java.net.URL
 object ApiClient {
     private const val BASE_URL = "https://lake-town-turf-admin.netlify.app/.netlify/functions"
 
+    suspend fun memberRequest(action: String, preferences: JSONObject? = null): JSONObject = withContext(Dispatchers.IO) {
+        val auth = FirebaseAuth.getInstance()
+        val user = auth.currentUser ?: error("Sign in required")
+        val token = user.getIdToken(false).await().token ?: error("Sign in required")
+        val connection = URL("$BASE_URL/member-updates").openConnection() as HttpURLConnection
+        try {
+            connection.apply {
+                requestMethod = "POST"
+                setRequestProperty("Content-Type", "application/json")
+                setRequestProperty("Authorization", "Bearer $token")
+                connectTimeout = 10000
+                readTimeout = 15000
+                doOutput = true
+            }
+            connection.outputStream.bufferedWriter().use {
+                it.write(JSONObject().put("action", action).put("preferences", preferences).toString())
+            }
+            val response = connection.inputStream.bufferedReader().use { JSONObject(it.readText()) }
+            check(auth.currentUser?.uid == user.uid)
+            response
+        } finally { connection.disconnect() }
+    }
+
     suspend fun createCashfreeOrder(slotId: String, endTime: String, amount: Double, players: List<com.example.laketownturf.data.model.Player>, guests: List<com.example.laketownturf.data.model.Guest>): CashfreeOrder = withContext(Dispatchers.IO) {
         try {
             val token = FirebaseAuth.getInstance().currentUser?.getIdToken(false)?.await()?.token ?: error("Sign in again to continue.")

@@ -550,10 +550,11 @@ fun ProfileScreen(
                 elevation = CardDefaults.cardElevation(0.dp)
             ) {
                 Column(modifier = Modifier.padding(vertical = 8.dp)) {
+                    NotificationPreferences()
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { 
+                            .clickable {
                                 val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://lake-town-turf-admin.netlify.app/privacy"))
                                 context.startActivity(intent)
                             }
