@@ -1,6 +1,7 @@
 package com.example.laketownturf.utils
 
 import android.app.Activity
+import com.example.laketownturf.service.CheckoutTaskService
 import com.cashfree.pg.api.CFPaymentGatewayService
 import com.cashfree.pg.core.api.CFSession
 import com.cashfree.pg.core.api.CFSession.Environment
@@ -33,8 +34,10 @@ object PaymentManager {
                     .setNavigationBarTextColor("#FFFFFF")
                     .build())
                 .build()
+            CheckoutTaskService.watch(activity, orderId)
             CFPaymentGatewayService.getInstance().doPayment(activity, payment)
         } catch (e: Exception) {
+            CheckoutTaskService.finish(activity, orderId)
             _paymentResult.tryEmit(PaymentResult.Error(orderId, e.message))
         }
     }

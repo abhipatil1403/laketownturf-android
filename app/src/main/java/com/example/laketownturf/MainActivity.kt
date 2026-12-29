@@ -204,10 +204,12 @@ class MainActivity : ComponentActivity(), CFCheckoutResponseCallback {
     }
 
     override fun onPaymentVerify(orderID: String) {
+        com.example.laketownturf.service.CheckoutTaskService.finish(this, orderID)
         PaymentManager.handleSuccess(orderID)
     }
 
     override fun onPaymentFailure(cfErrorResponse: CFErrorResponse, orderID: String) {
+        com.example.laketownturf.service.CheckoutTaskService.finish(this, orderID)
         PaymentManager.handleError(orderID, cfErrorResponse.message)
     }
 }

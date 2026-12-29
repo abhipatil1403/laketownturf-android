@@ -2,6 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <queries>
@@ -45,6 +46,15 @@
                 <data android:scheme="https" android:host="lake-town-turf-admin.netlify.app" />
             </intent-filter>
         </activity>
+
+        <service
+            android:name=".service.CheckoutTaskService"
+            android:exported="false"
+            android:stopWithTask="false" />
+        <service
+            android:name=".service.CheckoutRemovalJob"
+            android:permission="android.permission.BIND_JOB_SERVICE"
+            android:exported="false" />
 
         <provider
             android:name="androidx.core.content.FileProvider"
