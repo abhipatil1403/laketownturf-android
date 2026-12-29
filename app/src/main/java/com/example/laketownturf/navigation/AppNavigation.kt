@@ -66,6 +66,8 @@ object Routes {
     const val PROFILE = "main/profile"
     const val FAVORITES = "main/profile/favorites"
     const val ANALYTICS = "main/profile/analytics"
+    const val NOTIFICATIONS = "main/profile/notifications"
+    const val OFFICE = "main/profile/office"
     const val FEEDBACK = "main/profile/feedback"
 }
 
@@ -391,6 +393,12 @@ private fun PlayerGraph(
             )
         }
 
+        composable(Routes.NOTIFICATIONS) {
+            com.example.laketownturf.ui.profile.NotificationPreferences { navController.popBackStack() }
+        }
+        composable(Routes.OFFICE) {
+            com.example.laketownturf.ui.profile.OfficeScreen { navController.popBackStack() }
+        }
         composable(Routes.FEEDBACK + "?thread={thread}",
             arguments = listOf(androidx.navigation.navArgument("thread") { type = androidx.navigation.NavType.StringType; nullable = true; defaultValue = null }),
             deepLinks = listOf(navDeepLink { uriPattern = "laketownturf://feedback?thread={thread}" })
@@ -467,6 +475,8 @@ private fun MainScreenWithBottomNav(
                     },
                     onNavigateToFavorites = { navController.navigate(Routes.FAVORITES) },
                     onNavigateToAnalytics = { navController.navigate(Routes.ANALYTICS) },
+                    onPreferences = { navController.navigate(Routes.NOTIFICATIONS) },
+                    onOffice = { navController.navigate(Routes.OFFICE) },
                     onNavigateToFeedback = { navController.navigate(Routes.FEEDBACK) }
                 )
             }

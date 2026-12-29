@@ -88,6 +88,8 @@ fun ProfileScreen(
     onLogout: () -> Unit,
     onNavigateToFavorites: () -> Unit = {},
     onNavigateToAnalytics: () -> Unit = {},
+    onPreferences: () -> Unit = {},
+    onOffice: () -> Unit = {},
     onNavigateToFeedback: () -> Unit = {},
     viewModel: ProfileViewModel = viewModel(),
 ) {
@@ -99,8 +101,6 @@ fun ProfileScreen(
     val editFocusRequester = remember { FocusRequester() }
     val isDarkMode by ThemePreference.isDarkMode.collectAsState()
     var showLogoutDialog by remember { mutableStateOf(false) }
-    var showContactOfficeDialog by remember { mutableStateOf(false) }
-    val officeSettings = uiState.settings
     val interactionSource = remember { MutableInteractionSource() }
 
 
@@ -125,36 +125,6 @@ fun ProfileScreen(
             containerColor = cs.surface,
             titleContentColor = cs.onSurface,
             textContentColor = cs.onSurfaceVariant
-        )
-    }
-
-    if (showContactOfficeDialog) {
-        AlertDialog(
-            onDismissRequest = { showContactOfficeDialog = false },
-            title = { Text(androidx.compose.ui.res.stringResource(com.example.laketownturf.R.string.contact_office)) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (officeSettings.officePhone.isNotBlank()) Text("Phone: ${officeSettings.officePhone}")
-                    if (officeSettings.officeEmail.isNotBlank()) Text("Email: ${officeSettings.officeEmail}")
-                    if (officeSettings.officePhone.isBlank() && officeSettings.officeEmail.isBlank()) Text("Office contact details haven’t been added yet. Please check back later.")
-                }
-            },
-            confirmButton = {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (officeSettings.officePhone.isNotBlank()) TextButton(onClick = {
-                        showContactOfficeDialog = false
-                        context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${Uri.encode(officeSettings.officePhone)}")))
-                    }) { Text("Call") }
-                    if (officeSettings.officeEmail.isNotBlank()) TextButton(onClick = {
-                        showContactOfficeDialog = false
-                        context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:${Uri.encode(officeSettings.officeEmail)}")))
-                    }) { Text("Email") }
-                }
-            },
-            dismissButton = { TextButton(onClick = { showContactOfficeDialog = false }) { Text("Close") } },
-            containerColor = cs.surface,
-            titleContentColor = cs.onSurface,
-            textContentColor = cs.onSurfaceVariant,
         )
     }
 
@@ -440,6 +410,7 @@ fun ProfileScreen(
                         label = "Phone",
                         value = user.phone,
                     )
+                    HorizontalDivider(color = cs.outlineVariant.copy(alpha = 0.5f), modifier = Modifier.padding(horizontal = 20.dp))
                     if (user.type == UserType.SOCIETY) {
                         ProfileInfoRow(
                             icon = Icons.Outlined.Apartment,
@@ -454,6 +425,7 @@ fun ProfileScreen(
                         )
                     }
 
+                    HorizontalDivider(color = cs.outlineVariant.copy(alpha = 0.5f), modifier = Modifier.padding(horizontal = 20.dp))
                     // Maintenance status
                     Row(
                         modifier = Modifier
@@ -550,57 +522,15 @@ fun ProfileScreen(
                 elevation = CardDefaults.cardElevation(0.dp)
             ) {
                 Column(modifier = Modifier.padding(vertical = 8.dp)) {
-                    NotificationPreferences()
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://lake-town-turf-admin.netlify.app/privacy"))
-                                context.startActivity(intent)
-                            }
-                            .padding(horizontal = 20.dp, vertical = 16.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "Privacy Policy",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = cs.onSurface,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { 
-                                val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://lake-town-turf-admin.netlify.app/terms"))
-                                context.startActivity(intent)
-                            }
-                            .padding(horizontal = 20.dp, vertical = 16.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "Terms of Service",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = cs.onSurface,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                    HorizontalDivider(color = cs.outlineVariant.copy(alpha = 0.5f), modifier = Modifier.padding(horizontal = 20.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth().clickable(onClick = onNavigateToFeedback).padding(horizontal = 20.dp, vertical = 16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(androidx.compose.ui.res.stringResource(com.example.laketownturf.R.string.feedback), style = MaterialTheme.typography.titleMedium, color = cs.onSurface, modifier = Modifier.weight(1f))
-                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = cs.onSurfaceVariant)
-                    }
-                    HorizontalDivider(color = cs.outlineVariant.copy(alpha = 0.5f), modifier = Modifier.padding(horizontal = 20.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth().clickable { showContactOfficeDialog = true }.padding(horizontal = 20.dp, vertical = 16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(androidx.compose.ui.res.stringResource(com.example.laketownturf.R.string.contact_office), style = MaterialTheme.typography.titleMedium, color = cs.onSurface, modifier = Modifier.weight(1f))
-                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = cs.onSurfaceVariant)
-                    }
+                    ProfileLink("Notification preferences", onPreferences)
+                    ProfileLink("Privacy Policy", {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://lake-town-turf-admin.netlify.app/privacy")))
+                    })
+                    ProfileLink("Terms of Service", {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://lake-town-turf-admin.netlify.app/terms")))
+                    })
+                    ProfileLink(androidx.compose.ui.res.stringResource(com.example.laketownturf.R.string.feedback), onNavigateToFeedback)
+                    ProfileLink(androidx.compose.ui.res.stringResource(com.example.laketownturf.R.string.contact_office), onOffice, false)
                 }
             }
 
@@ -666,3 +596,14 @@ private fun ProfileInfoRow(
 }
 
 
+
+@Composable
+private fun ProfileLink(label: String, onClick: () -> Unit, divider: Boolean = true) {
+    val cs = MaterialTheme.colorScheme
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 16.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Text(label, style = MaterialTheme.typography.titleMedium, color = cs.onSurface, modifier = Modifier.weight(1f))
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = cs.onSurfaceVariant)
+    }
+    if (divider) HorizontalDivider(color = cs.outlineVariant.copy(alpha = 0.5f), modifier = Modifier.padding(horizontal = 20.dp))
+}

@@ -54,7 +54,7 @@ data class HomeUiState(
     val isMaintenanceActive: Boolean = false,
     val maintenanceMessage: String? = null,
     val pendingPaymentOrder: PaymentOrderInfo? = null,
-    val ownSlotIds: Set<String> = emptySet(),
+    val ownBookings: Map<String, Booking> = emptyMap(),
     val currentUserId: String? = null,
     val togglingWaitlistForSlotId: String? = null,
     val savedPlayers: List<Player> = emptyList(),
@@ -114,8 +114,8 @@ class HomeViewModel(
                         preferencesFor(bookings)
                     }
                     val own = bookings.filter { it.uid == uid && it.status != BookingStatus.CANCELLED }
-                        .mapTo(mutableSetOf()) { it.slotId }
-                    _uiState.update { it.copy(ownSlotIds = own).withRecommendation() }
+                        .associateBy { it.slotId }
+                    _uiState.update { it.copy(ownBookings = own).withRecommendation() }
                 }
             }
         }

@@ -7,6 +7,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.tween
 import com.example.laketownturf.utils.PaymentManager
+import com.example.laketownturf.utils.liveStatus
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -245,7 +246,7 @@ fun HomeScreen(
                                         interactive = interactive,
                                         pricing = page.pricing,
                                         slot = slot,
-                                        owned = slot.slotId in page.ownSlotIds,
+                                        bookingStatus = page.ownBookings[slot.slotId]?.liveStatus(page.minute),
                                         isPast = remember(slot.date, slot.startTime, page.minute) { slot.isPast(page.minute) },
                                         recommendation = page.recommendationReason.takeIf { slot.slotId == pick?.slotId },
                                         currentUserId = page.currentUserId,
@@ -697,7 +698,7 @@ fun SlotCard(
     pricing: Pricing,
     isPast: Boolean,
     currentUserId: String?,
-    owned: Boolean = false,
+    bookingStatus: String? = null,
     isTogglingWaitlist: Boolean = false,
     recommendation: String? = null,
     onClick: () -> Unit,
@@ -707,9 +708,12 @@ fun SlotCard(
 
     val isUnavailable = slot.isBooked || isPast
 
-    val mine = slot.isBooked && currentUserId != null && owned
+    val mine = slot.isBooked && currentUserId != null && bookingStatus != null
     val waiting = currentUserId != null && currentUserId in slot.waitlistUsers
     val status = when {
+        mine && bookingStatus == "IN PLAY" -> "Your booking · In play"
+        mine && bookingStatus == "PENDING" -> "Your booking · Pending"
+        mine && bookingStatus in listOf("ENDED", "COMPLETED") -> "Your booking · Completed"
         mine -> "Your booking"
         isPast -> "Unavailable"
         slot.isBooked -> "Booked"
@@ -726,7 +730,11 @@ fun SlotCard(
             .clickable(enabled = interactive && !isUnavailable, onClick = onClick),
         shape = MaterialTheme.shapes.large,
         color = cs.surface,
-        border = if (featured) null else androidx.compose.foundation.BorderStroke(1.dp, cs.outline)
+        border = when {
+            mine && bookingStatus == "IN PLAY" -> androidx.compose.foundation.BorderStroke(1.dp, cs.primary)
+            featured -> null
+            else -> androidx.compose.foundation.BorderStroke(1.dp, cs.outline)
+        }
     ) {
         Column(Modifier.fillMaxWidth().then(panel).padding(if (featured) 20.dp else 16.dp)) {
             if (featured) {

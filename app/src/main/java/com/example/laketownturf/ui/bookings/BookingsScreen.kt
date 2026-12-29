@@ -250,16 +250,6 @@ fun BookingCard(booking: Booking, isCancelling: Boolean, featured: Boolean = fal
                 Text(statusLabel, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Medium, color = statusColor)
                 Text("· ${booking.paymentStatus.replace('_', ' ').replaceFirstChar { it.uppercase() }}", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
             }
-            if (isCancelled) {
-                val (label, tint) = when (booking.paymentStatus) {
-                    "refunded" -> "Refund processed" to cs.primary
-                    "refund_pending" -> "Refund pending" to cs.onSurfaceVariant
-                    "refund_failed" -> "Refund failed. Contact the office." to cs.error
-                    else -> "Refund status unavailable" to cs.onSurfaceVariant
-                }
-                Spacer(Modifier.height(6.dp))
-                Text(label, style = MaterialTheme.typography.labelLarge, color = tint)
-            }
             if (isCancelled && !booking.cancellationReason.isNullOrBlank()) {
                 Spacer(Modifier.height(8.dp)); Text("Cancellation reason: ${booking.cancellationReason}", style = MaterialTheme.typography.bodySmall, color = cs.error)
             }
