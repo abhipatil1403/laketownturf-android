@@ -167,6 +167,7 @@ private fun PlayerGraph(
     val navController = rememberNavController()
     // Global real-time observer to kick out revoked users or admit approved users instantly
     val session by remember { authRepository.observeAuthState() }.collectAsState(authRepository.currentUser)
+    val feedbackCache = remember(session?.uid) { com.example.laketownturf.ui.profile.FeedbackCache() }
     val notificationSettings = remember(session?.uid) {
         com.example.laketownturf.ui.profile.NotificationSettings(session?.uid)
     }
@@ -408,7 +409,7 @@ private fun PlayerGraph(
             arguments = listOf(androidx.navigation.navArgument("thread") { type = androidx.navigation.NavType.StringType; nullable = true; defaultValue = null }),
             deepLinks = listOf(navDeepLink { uriPattern = "laketownturf://feedback?thread={thread}" })
         ) { entry ->
-            FeedbackScreen(thread = entry.arguments?.getString("thread"), onNavigateBack = { navController.popBackStack() })
+            FeedbackScreen(cache = feedbackCache, thread = entry.arguments?.getString("thread"), onNavigateBack = { navController.popBackStack() })
         }
     }
 }
@@ -421,6 +422,37 @@ private fun MainScreenWithBottomNav(
     deepLinkSlotId: String? = null,
     deepLinkBookingId: String? = null
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val activity = remember(context) {
+        generateSequence(context) { (it as? android.content.ContextWrapper)?.baseContext }
+            .filterIsInstance<android.app.Activity>().firstOrNull()
+    }
+    var exitDeadline by remember(currentTab) { mutableStateOf(0L) }
+    val prompt = remember(context) {
+        android.widget.Toast.makeText(context, "Press back again to exit", android.widget.Toast.LENGTH_SHORT)
+    }
+    androidx.compose.runtime.DisposableEffect(prompt) {
+        onDispose { prompt.cancel() }
+    }
+    androidx.activity.compose.BackHandler {
+        if (currentTab != BottomNavItem.HOME) {
+            if (!navController.popBackStack(Routes.HOME_ROUTE, inclusive = false)) {
+                navController.navigate(Routes.HOME) {
+                    popUpTo(navController.graph.id)
+                    launchSingleTop = true
+                }
+            }
+        } else {
+            val now = android.os.SystemClock.elapsedRealtime()
+            if (now < exitDeadline) {
+                prompt.cancel()
+                activity?.finish()
+            } else {
+                exitDeadline = now + 2000L
+                prompt.show()
+            }
+        }
+    }
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {

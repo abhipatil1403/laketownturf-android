@@ -40,7 +40,7 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun FeedbackScreen(onNavigateBack: () -> Unit, thread: String? = null) {
+internal fun FeedbackScreen(cache: FeedbackCache, onNavigateBack: () -> Unit, thread: String? = null) {
     var history by rememberSaveable(thread) { mutableStateOf(thread != null) }
     val categories = listOf("Suggestion", "Issue", "Booking", "Other")
     var category by rememberSaveable { mutableStateOf(categories.first()) }
@@ -75,7 +75,7 @@ fun FeedbackScreen(onNavigateBack: () -> Unit, thread: String? = null) {
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) content@{
                 if (history) {
-                    FeedbackHistory(thread)
+                    FeedbackHistory(thread, cache)
                     return@content
                 }
                 Text("Help us improve Lake Town Turf. Your feedback goes directly to the admin team.", color = MaterialTheme.colorScheme.onSurfaceVariant)

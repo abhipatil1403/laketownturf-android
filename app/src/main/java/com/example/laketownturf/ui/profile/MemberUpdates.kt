@@ -1,11 +1,11 @@
 package com.example.laketownturf.ui.profile
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.Icons
@@ -30,16 +30,22 @@ import org.json.JSONObject
 import java.text.DateFormat
 import java.util.Date
 
+internal class FeedbackCache {
+    var entries by mutableStateOf<List<JSONObject>?>(null)
+}
+
 @Composable
-internal fun FeedbackHistory(thread: String?) {
-    var items by remember(thread) { mutableStateOf<List<JSONObject>?>(null) }
+internal fun FeedbackHistory(thread: String?, cache: FeedbackCache) {
+    val items = remember(cache.entries, thread) {
+        cache.entries?.sortedByDescending { it.optString("id") == thread }
+    }
     var failed by remember { mutableStateOf(false) }
     var attempt by remember { mutableIntStateOf(0) }
-    LaunchedEffect(attempt, thread) {
+    LaunchedEffect(attempt, thread, cache) {
         failed = false
         try {
             val data = ApiClient.memberRequest("history").getJSONArray("items")
-            items = List(data.length()) { data.getJSONObject(it) }.sortedByDescending { it.optString("id") == thread }
+            cache.entries = List(data.length()) { data.getJSONObject(it) }
         } catch (_: Exception) { failed = true }
     }
     if (failed) TextButton(onClick = { attempt++ }) { Text("Couldn’t load feedback. Retry") }
@@ -64,15 +70,15 @@ internal fun FeedbackHistory(thread: String?) {
     }
 }
 
-private data class AlertOption(val key: String, val title: String, val icon: ImageVector)
+private data class AlertOption(val key: String, val title: String)
 
 private val alertOptions = listOf(
-    AlertOption("opening", "Favourite slot openings", Icons.Outlined.Star),
-    AlertOption("deadline", "Cancellation deadlines", Icons.Outlined.Schedule),
-    AlertOption("match", "Match reminders", Icons.Outlined.Event),
-    AlertOption("activity", "Badges, streaks and milestones", Icons.Outlined.EmojiEvents),
-    AlertOption("engagement", "Monthly recaps and comeback reminders", Icons.Outlined.Insights),
-    AlertOption("feedback", "Office replies", Icons.Outlined.ChatBubbleOutline)
+    AlertOption("opening", "Favourite slot openings"),
+    AlertOption("deadline", "Cancellation deadlines"),
+    AlertOption("match", "Match reminders"),
+    AlertOption("activity", "Badges, streaks and milestones"),
+    AlertOption("engagement", "Monthly recaps and comeback reminders"),
+    AlertOption("feedback", "Office replies")
 )
 
 // Owned by the signed-in navigation session so leaving this page does not cancel a save.
@@ -128,7 +134,7 @@ internal fun ProfileSwitch(
         elevation = CardDefaults.cardElevation(0.dp)
     ) {
         Row(
-            Modifier.fillMaxWidth().toggleable(checked, enabled = enabled, role = Role.Switch, onValueChange = onChange)
+            Modifier.fillMaxWidth()
                 .padding(horizontal = 20.dp, vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -141,13 +147,20 @@ internal fun ProfileSwitch(
                 Text(label, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
                 Text(value, style = MaterialTheme.typography.titleMedium, color = cs.onSurface)
             }
-            Switch(checked = checked, onCheckedChange = null, enabled = enabled,
-                colors = SwitchDefaults.colors(
-                    checkedThumbColor = cs.primary, checkedTrackColor = cs.primary.copy(alpha = .3f),
-                    uncheckedThumbColor = cs.onSurfaceVariant, uncheckedTrackColor = cs.outline
-                ))
+            PreferenceToggle(label, checked, enabled, onChange)
         }
     }
+}
+
+@Composable
+private fun PreferenceToggle(label: String, checked: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    Switch(checked = checked, modifier = Modifier.semantics { contentDescription = label },
+        onCheckedChange = onChange, enabled = enabled,
+        colors = SwitchDefaults.colors(
+            checkedThumbColor = cs.primary, checkedTrackColor = cs.primary.copy(alpha = .3f),
+            uncheckedThumbColor = cs.onSurfaceVariant, uncheckedTrackColor = cs.outline
+        ))
 }
 
 @Composable
@@ -155,10 +168,18 @@ internal fun NotificationPreferences(settings: NotificationSettings, back: () ->
     ProfilePage("Notification preferences", back) {
         if (settings.failed) Text("Couldn’t save your change. Check your connection and try again.",
             color = MaterialTheme.colorScheme.error)
-        alertOptions.forEach { option ->
-            val checked = settings.checked(option.key)
-            ProfileSwitch(option.title, if (checked) "On" else "Off", option.icon, checked, settings.ready) {
-                settings.toggle(option.key, it)
+        Surface(shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(horizontal = 20.dp)) {
+                alertOptions.forEachIndexed { index, option ->
+                    if (index > 0) HorizontalDivider()
+                    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(option.title, Modifier.weight(1f).padding(end = 12.dp),
+                            style = MaterialTheme.typography.titleMedium)
+                        PreferenceToggle(option.title, settings.checked(option.key), settings.ready) {
+                            settings.toggle(option.key, it)
+                        }
+                    }
+                }
             }
         }
         Text("Payment, refund and closure alerts stay on. Android notification permissions still apply.",

@@ -77,7 +77,7 @@ fun AppBottomBar(
                 },
                 label = { Text(item.label, style = MaterialTheme.typography.labelMedium) },
                 colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = cs.onPrimaryContainer,
+                    selectedIconColor = cs.primary,
                     selectedTextColor = cs.primary,
                     indicatorColor = cs.primaryContainer,
                     unselectedIconColor = cs.onSurfaceVariant,
