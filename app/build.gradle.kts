@@ -11,11 +11,13 @@ android {
     namespace = "com.example.laketownturf"
     compileSdk = 36
     defaultConfig {
+        val production = providers.gradleProperty("cashfreeProduction").orNull?.toBooleanStrict() ?: false
+        buildConfigField("boolean", "CASHFREE_PRODUCTION", production.toString())
         applicationId = "com.example.laketownturf"
         minSdk = 26
         targetSdk = 36
-        versionCode = 50
-        versionName = "1.4.32"
+        versionCode = 51
+        versionName = "1.4.33"
     }
 
     buildTypes {
@@ -31,7 +33,7 @@ android {
     buildFeatures {
       compose = true
       aidl = false
-      buildConfig = false
+      buildConfig = true
       shaders = false
     }
 

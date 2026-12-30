@@ -168,16 +168,20 @@ class UserRepository(
         }
     }
 
-    fun observeActiveUsers(): Flow<List<User>> = callbackFlow {
-        val listener = usersCollection.whereEqualTo("status", com.example.laketownturf.data.model.UserStatus.ACTIVE)
-            .addSnapshotListener { snapshot, error ->
-                if (error != null) {
-                    trySend(emptyList())
-                    close()
-                } else {
-                    trySend(snapshot?.toObjects(User::class.java).orEmpty())
-                }
+    fun observeActiveUsers(): Flow<List<User>> = kotlinx.coroutines.flow.flow {
+        val uid = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid ?: return@flow
+        val directory = try {
+            val rows = com.example.laketownturf.data.api.ApiClient.memberRequest("directory", expectedUid = uid)
+                .getJSONArray("players")
+            List(rows.length()) { index ->
+                val row = rows.getJSONObject(index)
+                User(name = row.getString("name"), flatNo = row.getString("flatNo"))
             }
-        awaitClose { listener.remove() }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            emptyList()
+        }
+        if (com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid == uid) emit(directory)
     }
 }

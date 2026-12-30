@@ -77,14 +77,6 @@ class BookingsViewModel(
         _uiState.update { it.copy(isCancelling = true, cancelError = null, cancelStatus = null) }
         viewModelScope.launch {
             val result = bookingRepository.cancelBooking(booking)
-            if (result.isSuccess) {
-                // Waitlist delivery is independent of the committed cancellation.
-                viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-                    com.example.laketownturf.data.api.ApiClient.notifyWaitlist(
-                        booking.slotId, booking.date, booking.startTime, booking.endTime
-                    )
-                }
-            }
             if (authRepository.currentUser?.uid != booking.uid) return@launch
             result.fold(
                 onSuccess = { status ->

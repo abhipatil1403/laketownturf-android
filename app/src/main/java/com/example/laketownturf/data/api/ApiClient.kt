@@ -77,6 +77,7 @@ object ApiClient {
             }
             val payload = JSONObject().apply {
                 put("slotId", slotId)
+                put("environment", if (com.example.laketownturf.BuildConfig.CASHFREE_PRODUCTION) "production" else "sandbox")
                 put("endTime", endTime)
                 put("amount", amount)
                 put("players", org.json.JSONArray().also { array -> players.forEach { array.put(JSONObject().put("name", it.name).put("blockNo", it.blockNo).put("flatNo", it.flatNo)) } })
@@ -163,6 +164,7 @@ object ApiClient {
                     "gateway_auth" -> "Cashfree credentials need an office check."
                     "environment" -> "Payment environment changed. Contact the office."
                     "rejected" -> "Cashfree declined the refund. Contact the office."
+                    "checking" -> "We’re checking an earlier refund request. Follow its status in Bookings."
                     "review" -> "Refund needs review. Please contact the office."
                     "deadline" -> "The cancellation window has closed."
                     else -> when (code) {
@@ -238,59 +240,27 @@ object ApiClient {
         return@withContext false
     }
 
-    suspend fun refundRazorpayPayment(paymentId: String, amount: Double): Boolean = withContext(Dispatchers.IO) {
+    suspend fun refundRazorpayPayment(paymentId: String): String = withContext(Dispatchers.IO) {
+        val bearer = FirebaseAuth.getInstance().currentUser?.getIdToken(false)?.await()?.token
+            ?: error("Sign in again to request a refund.")
+        val connection = URL("$BASE_URL/refund-razorpay-payment").openConnection() as HttpURLConnection
         try {
-            val url = URL("$BASE_URL/refund-razorpay-payment")
-            val connection = url.openConnection() as HttpURLConnection
-            connection.requestMethod = "POST"
-            connection.setRequestProperty("Content-Type", "application/json")
-            connection.doOutput = true
-
-            val jsonParam = JSONObject()
-            jsonParam.put("paymentId", paymentId)
-            jsonParam.put("amount", amount)
-
-            OutputStreamWriter(connection.outputStream).use { writer ->
-                writer.write(jsonParam.toString())
-                writer.flush()
+            connection.apply {
+                requestMethod = "POST"
+                setRequestProperty("Content-Type", "application/json")
+                setRequestProperty("Authorization", "Bearer $bearer")
+                connectTimeout = 15000
+                readTimeout = 30000
+                doOutput = true
             }
-
-            return@withContext connection.responseCode == HttpURLConnection.HTTP_OK
-        } catch (e: Exception) {
-            e.printStackTrace()
-        }
-        return@withContext false
+            connection.outputStream.bufferedWriter().use { it.write(JSONObject().put("paymentId", paymentId).toString()) }
+            check(connection.responseCode == 200) { "Refund unconfirmed. Check Bookings or contact the office." }
+            val status = connection.inputStream.bufferedReader().use { JSONObject(it.readText()).getString("status") }
+            check(status in setOf("refunded", "refund_pending")) { "Refund needs review." }
+            status
+        } finally { connection.disconnect() }
     }
 
-    suspend fun notifyWaitlist(slotId: String, date: String, startTime: String, endTime: String): Boolean = withContext(Dispatchers.IO) {
-        try {
-            val bearer = FirebaseAuth.getInstance().currentUser?.getIdToken(false)?.await()?.token ?: return@withContext false
-            val url = URL("$BASE_URL/notify-waitlist")
-            val connection = url.openConnection() as HttpURLConnection
-            connection.connectTimeout = 10000
-            connection.readTimeout = 15000
-            connection.requestMethod = "POST"
-            connection.setRequestProperty("Content-Type", "application/json")
-            connection.setRequestProperty("Authorization", "Bearer $bearer")
-            connection.doOutput = true
-
-            val jsonParam = JSONObject()
-            jsonParam.put("slotId", slotId)
-            jsonParam.put("date", date)
-            jsonParam.put("startTime", startTime)
-            jsonParam.put("endTime", endTime)
-
-            OutputStreamWriter(connection.outputStream).use { writer ->
-                writer.write(jsonParam.toString())
-                writer.flush()
-            }
-
-            return@withContext connection.responseCode == HttpURLConnection.HTTP_OK
-        } catch (e: Exception) {
-            e.printStackTrace()
-        }
-        return@withContext false
-    }
     suspend fun sendPushNotification(token: String, title: String, body: String, link: String): Boolean = withContext(Dispatchers.IO) {
         try {
             val bearer = FirebaseAuth.getInstance().currentUser?.getIdToken(false)?.await()?.token ?: return@withContext false

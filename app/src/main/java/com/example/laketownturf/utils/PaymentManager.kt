@@ -23,7 +23,7 @@ object PaymentManager {
     fun startPayment(activity: Activity, orderId: String, paymentSessionId: String) {
         try {
             val session = CFSession.CFSessionBuilder()
-                .setEnvironment(Environment.SANDBOX)
+                .setEnvironment(if (com.example.laketownturf.BuildConfig.CASHFREE_PRODUCTION) Environment.PRODUCTION else Environment.SANDBOX)
                 .setOrderId(orderId)
                 .setPaymentSessionID(paymentSessionId)
                 .build()

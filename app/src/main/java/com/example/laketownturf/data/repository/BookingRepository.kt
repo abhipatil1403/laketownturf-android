@@ -213,36 +213,23 @@ class BookingRepository {
     }
 
     /**
-     * Cancels a booking, issues a Razorpay refund, and updates the status to CANCELLED.
+     * Requests a server-verified refund and atomic slot release.
      */
     suspend fun cancelBooking(booking: Booking): Result<String> {
         return try {
             require(booking.uid.isNotBlank() && booking.uid == com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid)
             // Ensure payment info exists
             val paymentId = booking.razorpayPaymentId
-            val amount = booking.amount
 
             val refundStatus = if (!booking.cashfreeOrderId.isNullOrBlank()) {
                 com.example.laketownturf.data.api.ApiClient.refundCashfreePayment(booking.cashfreeOrderId)
             } else if (paymentId == null || paymentId.isBlank()) {
                 throw Exception("Cannot refund: No payment ID found.")
             } else {
-                val isRefunded = com.example.laketownturf.data.api.ApiClient.refundRazorpayPayment(paymentId, amount)
-                if (!isRefunded) throw Exception("Failed to process refund through Razorpay.")
-                "refunded"
+                com.example.laketownturf.data.api.ApiClient.refundRazorpayPayment(paymentId)
             }
 
-            // Update Firestore document
-            val updates = mapOf(
-                "status" to com.example.laketownturf.data.model.BookingStatus.CANCELLED,
-                "paymentStatus" to refundStatus
-            )
-            
-            db.runBatch { batch ->
-                batch.update(bookingsCollection.document(booking.bookingId), updates)
-                batch.delete(occupancy.document(booking.bookingId))
-            }.await()
-            
+            // Server commits cancellation and occupancy together after provider confirmation.
             Result.success(refundStatus)
         } catch (e: Exception) {
             Result.failure(e)
