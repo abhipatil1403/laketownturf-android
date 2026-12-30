@@ -205,6 +205,7 @@ class BookingRepository {
                     return@addSnapshotListener
                 }
                 val bookings = snapshot?.toObjects(Booking::class.java).orEmpty()
+                    .map { it.resolved() }
                     .filter { it.uid == uid && uid == com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid }
                     .sortedByDescending { it.timestamp }
                 trySend(Result.success(bookings))

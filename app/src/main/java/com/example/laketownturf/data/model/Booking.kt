@@ -26,8 +26,18 @@ data class Booking(
     val razorpaySignature: String? = null,
     val cashfreeOrderId: String? = null,
     val cashfreePaymentId: String? = null,
-    val receiptVerificationToken: String? = null
-)
+    val receiptVerificationToken: String? = null,
+    val refundStatus: String? = null,
+    val refundAmount: Double? = null
+) {
+    fun resolved(): Booking {
+        val fullSuccess = amount > 0 && refundAmount == amount && refundStatus == "SUCCESS"
+        val payment = if (fullSuccess) "refunded" else paymentStatus
+        return if (payment == "refunded" || payment == "refund_pending")
+            copy(status = BookingStatus.CANCELLED, paymentStatus = payment, receiptVerificationToken = null)
+        else this
+    }
+}
 
 data class Player(
     val name: String = "",
