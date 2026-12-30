@@ -183,7 +183,16 @@ fun BookingCard(booking: Booking, isCancelling: Boolean, featured: Boolean = fal
     val isCancelled = booking.status == BookingStatus.CANCELLED
     val isConfirmed = booking.status == BookingStatus.CONFIRMED
     val statusColor = when { isCancelled -> cs.error; liveStatus in listOf("ENDED", "COMPLETED") -> cs.onSurfaceVariant; isConfirmed -> cs.primary; else -> cs.secondary }
-    val statusLabel = when (liveStatus) { "IN PLAY" -> "In play"; "ENDED", "COMPLETED" -> "Completed"; "CANCELLED" -> "Cancelled"; "PENDING" -> "Pending"; else -> "Confirmed" }
+    // Persisted booking state always wins over the clock-derived display state.
+    // A cancelled booking can still be before its scheduled start time, but it
+    // must never be presented as pending or confirmed.
+    val statusLabel = when {
+        isCancelled -> "Cancelled"
+        liveStatus == "IN PLAY" -> "In play"
+        liveStatus == "ENDED" || liveStatus == "COMPLETED" -> "Completed"
+        liveStatus == "PENDING" -> "Pending"
+        else -> "Confirmed"
+    }
     var showCancelDialog by remember(canCancel, isCancelling) { mutableStateOf(false) }
     if (showCancelDialog && canCancel) AlertDialog(onDismissRequest = { if (!isCancelling) showCancelDialog = false },
         title = { Text("Cancel booking?") }, text = { Text("Cancelling will request a refund to your original payment method. This cannot be undone.") },
