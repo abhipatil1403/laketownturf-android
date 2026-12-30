@@ -30,7 +30,13 @@ internal fun DeleteAccount(onDeleted: () -> Unit) {
         title = { Text("Delete your account?") },
         text = {
             Column {
-                Text("This permanently deletes your account, profile, favorites and feedback. This action cannot be undone. Financial records may be retained for reconciliation. Sign in again first if your session is older than 10 minutes.")
+                Text("Deleting your account permanently removes your profile, favorites and feedback. This cannot be undone. Financial records may be retained for reconciliation.")
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "Press and hold the red “Delete permanently” button below for 3 seconds to continue.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 Spacer(Modifier.height(12.dp))
                 LinearProgressIndicator(
@@ -43,7 +49,7 @@ internal fun DeleteAccount(onDeleted: () -> Unit) {
         },
         dismissButton = { TextButton(enabled = !busy, onClick = { open = false }) { Text("Cancel") } },
         confirmButton = {
-            Text(if (busy) "Deleting…" else "Hold 2 seconds to delete permanently", color = MaterialTheme.colorScheme.error,
+            Text(if (busy) "Deleting…" else "Delete permanently", color = MaterialTheme.colorScheme.error,
                 modifier = Modifier.pointerInput(uid, busy) {
                     if (!busy) detectTapGestures(onPress = {
                         coroutineScope {
@@ -52,8 +58,8 @@ internal fun DeleteAccount(onDeleted: () -> Unit) {
                                 val start = android.os.SystemClock.elapsedRealtime()
                                 while (true) {
                                     val elapsed = android.os.SystemClock.elapsedRealtime() - start
-                                    if (elapsed >= 2000L) break
-                                    progress.snapTo(elapsed / 2000f)
+                                    if (elapsed >= 3000L) break
+                                    progress.snapTo(elapsed / 3000f)
                                     delay(25L)
                                 }
                                 ensureActive()
