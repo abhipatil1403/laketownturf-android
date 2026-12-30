@@ -1,5 +1,7 @@
 package com.example.laketownturf.ui.home
 
+import com.example.laketownturf.ui.components.revealContent
+
 import android.app.Activity
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
@@ -216,7 +218,7 @@ fun HomeScreen(
                     }
                     LazyColumn(
                         state = listState,
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier.fillMaxSize().revealContent(!page.isLoading),
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
@@ -412,11 +414,7 @@ fun BookingDetailsSheet(
                                 IconButton(onClick = {
                                     if (isSaved) playerPendingRemoval = player else onSavePlayer(player)
                                 }) {
-                                    Icon(
-                                        if (isSaved) Icons.Default.Star else Icons.Default.StarBorder,
-                                        contentDescription = if (isSaved) "Remove from favorites" else "Add to favorites",
-                                        tint = if (isSaved) cs.primary else cs.onSurfaceVariant
-                                    )
+                                    com.example.laketownturf.ui.components.PlayerHeart(isSaved)
                                 }
                             }
                         }
@@ -787,7 +785,7 @@ fun SlotCard(
                         enabled = interactive && currentUserId != null && !isTogglingWaitlist,
                         shape = MaterialTheme.shapes.medium) {
                         val label = if (waiting) "Stop alerts" else "Notify me"
-                        ActionContent(label, isTogglingWaitlist) {
+                        ActionContent(label, false) {
                             Icon(if (waiting) Icons.Default.NotificationsActive else Icons.Default.Notifications,
                                 null, Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))

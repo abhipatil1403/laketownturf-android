@@ -43,7 +43,14 @@ class LakeTownTurfFCMService : FirebaseMessagingService() {
     override fun onMessageReceived(remoteMessage: RemoteMessage) {
         super.onMessageReceived(remoteMessage)
 
-        // Check if message contains a notification payload.
+        val uid = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid ?: return
+        val data = remoteMessage.data
+        if (data["recipientUid"]?.let { it != uid } == true) return
+        if (data.containsKey("title")) {
+            showTurfNotification(this, data.getValue("title"), data["body"].orEmpty(),
+                data["link"], (data["eventId"] ?: remoteMessage.messageId ?: data.toString()).hashCode())
+            return
+        }
         remoteMessage.notification?.let {
             val title = it.title ?: "Lake Town Turf"
             val body = it.body ?: ""

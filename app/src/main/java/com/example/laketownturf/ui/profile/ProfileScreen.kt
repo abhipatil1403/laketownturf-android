@@ -1,5 +1,7 @@
 package com.example.laketownturf.ui.profile
 
+import com.example.laketownturf.ui.components.revealContent
+
 import androidx.compose.ui.res.stringResource as appString
 
 import androidx.compose.foundation.background
@@ -28,7 +30,7 @@ import androidx.compose.material.icons.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.Phone
-import androidx.compose.material.icons.outlined.Group
+import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -163,7 +165,7 @@ fun ProfileScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .verticalScroll(rememberScrollState())
+                .revealContent().verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp, vertical = 12.dp),
         ) {
 
@@ -365,7 +367,7 @@ fun ProfileScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            imageVector = Icons.Outlined.Group,
+                            imageVector = Icons.Outlined.FavoriteBorder,
                             contentDescription = null,
                             tint = cs.primary,
                             modifier = Modifier.size(24.dp)
@@ -486,6 +488,7 @@ fun ProfileScreen(
 
             Spacer(modifier = Modifier.height(32.dp))
 
+            DeleteAccount { viewModel.logout() }
             // Logout
             LTTDangerButton(
                 text = androidx.compose.ui.res.stringResource(com.example.laketownturf.R.string.sign_out),

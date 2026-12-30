@@ -33,6 +33,7 @@ object ApiClient {
             when (connection.responseCode) {
                 401 -> error("Please sign in again.")
                 403 -> error("Access denied. Check your account with the office.")
+                409 -> error("Please resolve active bookings, payments or refunds first.")
                 429 -> error("Please wait a minute and try again.")
             }
             val response = connection.inputStream.bufferedReader().use { JSONObject(it.readText()) }
@@ -263,12 +264,14 @@ object ApiClient {
 
     suspend fun notifyWaitlist(slotId: String, date: String, startTime: String, endTime: String): Boolean = withContext(Dispatchers.IO) {
         try {
+            val bearer = FirebaseAuth.getInstance().currentUser?.getIdToken(false)?.await()?.token ?: return@withContext false
             val url = URL("$BASE_URL/notify-waitlist")
             val connection = url.openConnection() as HttpURLConnection
             connection.connectTimeout = 10000
             connection.readTimeout = 15000
             connection.requestMethod = "POST"
             connection.setRequestProperty("Content-Type", "application/json")
+            connection.setRequestProperty("Authorization", "Bearer $bearer")
             connection.doOutput = true
 
             val jsonParam = JSONObject()
@@ -290,10 +293,12 @@ object ApiClient {
     }
     suspend fun sendPushNotification(token: String, title: String, body: String, link: String): Boolean = withContext(Dispatchers.IO) {
         try {
+            val bearer = FirebaseAuth.getInstance().currentUser?.getIdToken(false)?.await()?.token ?: return@withContext false
             val url = URL("$BASE_URL/notify")
             val connection = url.openConnection() as HttpURLConnection
             connection.requestMethod = "POST"
             connection.setRequestProperty("Content-Type", "application/json")
+            connection.setRequestProperty("Authorization", "Bearer $bearer")
             connection.doOutput = true
 
             val jsonParam = JSONObject()

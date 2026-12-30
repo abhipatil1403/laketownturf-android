@@ -120,25 +120,10 @@ class BookingRepository {
             val waitlistRef = waitlistsCollection.document(slot.slotId)
             val isOnWaitlist = slot.waitlistUsers.contains(uid)
             
-            if (isOnWaitlist) {
-                // Remove from waitlist
-                waitlistRef.update("uids", com.google.firebase.firestore.FieldValue.arrayRemove(uid)).await()
-            } else {
-                // Add to waitlist (create if not exists)
-                db.runTransaction { transaction ->
-                    val snapshot = transaction.get(waitlistRef)
-                    if (snapshot.exists()) {
-                        transaction.update(waitlistRef, "uids", com.google.firebase.firestore.FieldValue.arrayUnion(uid))
-                    } else {
-                        val data = mapOf(
-                            "slotId" to slot.slotId,
-                            "date" to slot.date,
-                            "uids" to listOf(uid)
-                        )
-                        transaction.set(waitlistRef, data)
-                    }
-                }.await()
-            }
+            val change = if (isOnWaitlist) com.google.firebase.firestore.FieldValue.arrayRemove(uid)
+                else com.google.firebase.firestore.FieldValue.arrayUnion(uid)
+            waitlistRef.set(mapOf("slotId" to slot.slotId, "date" to slot.date, "uids" to change),
+                com.google.firebase.firestore.SetOptions.merge()).await()
             Result.success(Unit)
         } catch (e: Exception) {
             Result.failure(e)

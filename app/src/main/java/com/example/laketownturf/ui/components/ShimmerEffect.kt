@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -78,4 +79,16 @@ fun ShimmerLoadingList(
             Spacer(modifier = Modifier.height(12.dp))
         }
     }
+}
+
+@Composable
+internal fun Modifier.revealContent(ready: Boolean = true): Modifier {
+    val alphaState = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(if (ready) .74f else 1f) }
+    androidx.compose.runtime.LaunchedEffect(ready) {
+        if (ready) {
+            alphaState.snapTo(.74f)
+            alphaState.animateTo(1f, androidx.compose.animation.core.tween(155))
+        }
+    }
+    return graphicsLayer { alpha = alphaState.value }
 }

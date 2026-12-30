@@ -25,7 +25,17 @@ class UserRepository(
      */
     suspend fun createUser(user: User): Result<Unit> {
         return try {
-            usersCollection.document(user.uid).set(user).await()
+            val ref = usersCollection.document(user.uid)
+            firestore.runTransaction { tx ->
+                val old = tx.get(ref).toObject(User::class.java)
+                if (old == null) tx.set(ref, user)
+                else {
+                    check(old.needsDetails() && !old.authDisabled)
+                    tx.update(ref, mapOf("name" to user.name, "phone" to user.phone,
+                        "flatNo" to user.flatNo, "address" to user.address, "type" to user.type,
+                        "profileReset" to false, "status" to "pending"))
+                }
+            }.await()
             Result.success(Unit)
         } catch (e: Exception) {
             Result.failure(e)
@@ -54,13 +64,14 @@ class UserRepository(
     fun observeUser(uid: String): Flow<User?> = callbackFlow {
         var registration: ListenerRegistration? = null
         registration = usersCollection.document(uid)
-            .addSnapshotListener { snapshot, error ->
+            .addSnapshotListener(com.google.firebase.firestore.MetadataChanges.INCLUDE) { snapshot, error ->
                 if (error != null) {
                     // PERMISSION_DENIED happens naturally on logout.
                     // Close silently instead of propagating a fatal crash.
                     close()
                     return@addSnapshotListener
                 }
+                if (snapshot?.metadata?.isFromCache == true && !snapshot.exists()) return@addSnapshotListener
                 val user = snapshot?.toObject(User::class.java)
                 trySend(user)
             }

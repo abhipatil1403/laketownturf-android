@@ -21,20 +21,26 @@ import androidx.compose.ui.unit.dp
 @Composable
 internal fun SectionTabs(labels: List<String>, selected: String, onSelected: (String) -> Unit) {
     val cs = MaterialTheme.colorScheme
-    Row(
-        Modifier.fillMaxWidth().selectableGroup().padding(bottom = 10.dp).background(cs.surface, RoundedCornerShape(18.dp)).padding(3.dp),
-        horizontalArrangement = Arrangement.spacedBy(2.dp)
+    BoxWithConstraints(
+        Modifier.fillMaxWidth().selectableGroup().padding(bottom = 10.dp).background(cs.surface, RoundedCornerShape(18.dp)).padding(3.dp)
     ) {
-        labels.forEach { label ->
-            val active = label == selected
-            Box(
-                Modifier.weight(1f).heightIn(min = 48.dp).background(if (active) cs.primary.copy(alpha = 0.14f) else Color.Transparent, RoundedCornerShape(15.dp))
-                    .selectable(selected = active, role = Role.Tab, indication = null,
-                        interactionSource = remember { MutableInteractionSource() }) { onSelected(label) },
-                contentAlignment = Alignment.Center
-            ) {
-                Text(label, textAlign = TextAlign.Center, style = MaterialTheme.typography.labelLarge, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                    color = if (active) cs.primary else cs.onSurfaceVariant)
+        val width = maxWidth / labels.size
+        val offset = androidx.compose.animation.core.animateDpAsState(
+            width * labels.indexOf(selected).coerceAtLeast(0), label = "Selected tab")
+        Box(Modifier.matchParentSize().offset { androidx.compose.ui.unit.IntOffset(offset.value.roundToPx(), 0) }
+            .wrapContentWidth(Alignment.Start).width(width).background(cs.primary.copy(alpha = .14f), RoundedCornerShape(15.dp)))
+        Row(Modifier.fillMaxWidth()) {
+            labels.forEach { label ->
+                val active = label == selected
+                Box(
+                    Modifier.weight(1f).heightIn(min = 48.dp)
+                        .selectable(selected = active, role = Role.Tab, indication = null,
+                            interactionSource = remember { MutableInteractionSource() }) { onSelected(label) },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(label, textAlign = TextAlign.Center, style = MaterialTheme.typography.labelLarge, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                        color = if (active) cs.primary else cs.onSurfaceVariant)
+                }
             }
         }
     }

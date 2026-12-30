@@ -18,6 +18,8 @@ import android.net.Uri
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -59,7 +61,7 @@ internal fun FeedbackHistory(thread: String?, cache: FeedbackCache) {
         }
     }
     if (failure != null) TextButton(onClick = { attempt++ }) { Text("$failure Retry") }
-    else if (items == null) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+    else if (items == null) com.example.laketownturf.ui.components.ShimmerLoadingList(2)
     else if (items.isNullOrEmpty()) Text("Your feedback and office replies will appear here.")
     items?.forEach { item ->
         Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
@@ -99,7 +101,7 @@ internal class NotificationSettings(private val uid: String?) {
     var failed by mutableStateOf(false)
         private set
     val ready get() = confirmed != null
-    fun checked(key: String) = edits[key] ?: confirmed?.get(key) ?: true
+    fun checked(key: String) = edits[key] ?: confirmed?.get(key) ?: (key != "opening")
 
     fun observe(values: Map<String, Boolean>) {
         confirmed = values
@@ -165,7 +167,19 @@ internal fun ProfileSwitch(
 @Composable
 private fun PreferenceToggle(label: String, checked: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
     val cs = MaterialTheme.colorScheme
-    Switch(checked = checked, modifier = Modifier.semantics { contentDescription = label },
+    val squash = remember { androidx.compose.animation.core.Animatable(1f) }
+    val initial = remember { mutableStateOf(checked) }
+    LaunchedEffect(checked) {
+        if (initial.value != checked) {
+            initial.value = checked
+            squash.animateTo(.87f, androidx.compose.animation.core.tween(75))
+            squash.animateTo(1f, androidx.compose.animation.core.spring(.55f, 500f))
+        }
+    }
+    Switch(checked = checked, modifier = Modifier.graphicsLayer {
+        scaleY = squash.value
+        scaleX = 1f + (1f - squash.value) / 2f
+    }.semantics { contentDescription = label },
         onCheckedChange = onChange, enabled = enabled,
         colors = SwitchDefaults.colors(
             checkedThumbColor = cs.primary, checkedTrackColor = cs.primary.copy(alpha = .3f),
@@ -213,11 +227,16 @@ internal fun ProfilePage(title: String, back: () -> Unit, content: @Composable C
 
 @Composable
 internal fun OfficeScreen(profile: ProfileViewModel, back: () -> Unit) {
-    val context = LocalContext.current
     val state by profile.uiState.collectAsState()
     ProfilePage("Contact office", back) {
-        val office = state.settings.takeIf { state.settingsReady }
-        if (office == null) CircularProgressIndicator()
+        OfficeContacts(state.settings.takeIf { state.settingsReady })
+    }
+}
+
+@Composable
+internal fun OfficeContacts(office: com.example.laketownturf.data.repository.AppSettings?) {
+        val context = LocalContext.current
+        if (office == null) com.example.laketownturf.ui.components.ShimmerLoadingList(2)
         else {
             val contacts = listOf("Phone" to office.officePhone, "Email" to office.officeEmail).filter { it.second.isNotBlank() }
             if (contacts.isEmpty()) Text("Office contact details haven’t been added yet. Please check back later.")
@@ -243,5 +262,4 @@ internal fun OfficeScreen(profile: ProfileViewModel, back: () -> Unit) {
                 }
             }
         }
-    }
 }

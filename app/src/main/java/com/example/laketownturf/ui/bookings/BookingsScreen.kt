@@ -1,5 +1,7 @@
 package com.example.laketownturf.ui.bookings
 
+import com.example.laketownturf.ui.components.revealContent
+
 import android.content.Intent
 import com.example.laketownturf.ui.components.SectionTabs
 import androidx.compose.foundation.background
@@ -93,7 +95,7 @@ fun BookingsScreen(
         Column(Modifier.fillMaxSize().padding(padding).padding(start = 16.dp, end = 16.dp, top = 10.dp)) {
             var selectedFilter by rememberSaveable { mutableStateOf("Upcoming") }
             when {
-                uiState.isLoading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = cs.primary) }
+                uiState.isLoading -> com.example.laketownturf.ui.components.ShimmerLoadingList(count = 3, modifier = Modifier.fillMaxWidth())
                 uiState.bookings.isEmpty() -> EmptyBookingsState()
                 else -> {
                     val ordered = remember(uiState.bookings) { uiState.bookings.sortedWith(compareBy<Booking> {
@@ -139,7 +141,7 @@ fun BookingsScreen(
                             else -> bookingGroupLabel(ticket, now.toLocalDate())
                         }
                     }
-                    LazyColumn(state = listState, contentPadding = PaddingValues(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    LazyColumn(modifier = Modifier.revealContent(), state = listState, contentPadding = PaddingValues(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         if (tickets.isEmpty()) item {
                             Text("No ${selectedFilter.lowercase()} bookings", Modifier.fillMaxWidth().padding(24.dp),
                                 textAlign = TextAlign.Center, color = cs.onSurfaceVariant)

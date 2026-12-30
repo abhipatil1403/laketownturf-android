@@ -2,6 +2,7 @@ package com.example.laketownturf.ui.auth
 
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.collectAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -99,7 +100,7 @@ fun PendingApprovalScreen(
                 text = if (isRevoked) "Access revoked" else "Account pending approval",
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold,
-                color = if (isRevoked) MaterialTheme.colorScheme.error else cs.onBackground,
+                color = cs.onBackground,
                 textAlign = TextAlign.Center,
             )
 
@@ -119,29 +120,36 @@ fun PendingApprovalScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(MaterialTheme.colorScheme.error.copy(alpha = 0.1f), RoundedCornerShape(8.dp))
-                        .border(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.2f), RoundedCornerShape(8.dp))
+                        .background(cs.surface, RoundedCornerShape(8.dp))
+                        .border(1.dp, cs.outlineVariant, RoundedCornerShape(8.dp))
                         .padding(16.dp)
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
                         Text(
-                            text = "Reason for revocation",
+                            text = "Message from the office",
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.error
+                            color = cs.onSurface
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
                             text = reason,
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.error,
+                            color = cs.onSurfaceVariant,
                             textAlign = TextAlign.Center
                         )
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(40.dp))
+            if (isRevoked) {
+                Spacer(Modifier.height(16.dp))
+                Text("Contact office", style = MaterialTheme.typography.titleMedium)
+                val office by remember { com.example.laketownturf.data.repository.SettingsRepository().observeSettings() }
+                    .collectAsState(initial = null)
+                com.example.laketownturf.ui.profile.OfficeContacts(office)
+            }
+            Spacer(modifier = Modifier.height(24.dp))
 
             // Refresh button
             LTTSecondaryButton(

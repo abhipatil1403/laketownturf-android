@@ -10,7 +10,7 @@
         <item name="android:statusBarColor">@color/launch_green</item>
         <item name="android:navigationBarColor">@color/launch_green</item>
         <item name="android:windowLightStatusBar">false</item>
-        <item name="android:windowLightNavigationBar">false</item>
+
         <item name="android:windowBackground">@color/launch_green</item>
     </style>
 

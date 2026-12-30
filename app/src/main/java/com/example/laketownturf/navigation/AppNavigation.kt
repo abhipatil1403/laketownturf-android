@@ -33,6 +33,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.laketownturf.ui.profile.ProfileViewModel
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
+import com.example.laketownturf.ui.components.elasticEdges
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navDeepLink
@@ -76,7 +77,7 @@ internal data class LaunchSession(val uid: String?, val route: String?)
 internal suspend fun readLocalSession(
     uid: String? = AuthRepository().currentUser?.uid,
     cachedStatus: suspend (String) -> String? = {
-        UserRepository().getUser(it, Source.CACHE).getOrNull()?.status
+        UserRepository().getUser(it, Source.CACHE).getOrNull()?.takeUnless { it.needsDetails() }?.status
     },
 ): LaunchSession {
     if (uid == null) return LaunchSession(null, Routes.SIGN_IN)
@@ -120,7 +121,7 @@ internal fun AppNavigation(
             } else if (result == null || result.isFailure) {
                 lookupFailed = true
             } else {
-                current = LaunchSession(uid, profileRoute(result.getOrNull()?.status))
+                current = LaunchSession(uid, profileRoute(result.getOrNull()?.takeUnless { it.needsDetails() }?.status))
             }
         }
         Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center,
@@ -175,15 +176,28 @@ private fun PlayerGraph(
         com.example.laketownturf.ui.profile.NotificationSettings(session?.uid)
     }
     LaunchedEffect(notificationSettings) { notificationSettings.saveChanges() }
+    val appContext = androidx.compose.ui.platform.LocalContext.current
     LaunchedEffect(session?.uid) {
         val uid = session?.uid
+        if (uid == null) appContext.getSystemService(android.app.NotificationManager::class.java).cancelAll()
         if (uid != null) {
             try {
                 users.value.observeUser(uid).collect { user ->
+                    if (user == null && navController.currentDestination?.route?.startsWith(Routes.MAIN) == true &&
+                        authRepository.currentUser?.uid == uid) {
+                        authRepository.signOut()
+                        navController.navigate(Routes.SIGN_IN) { popUpTo(navController.graph.id) }
+                    }
                     if (user != null) {
                         notificationSettings.observe(user.notificationPreferences)
                         val currentRoute = navController.currentDestination?.route
-                        if (user.status != UserStatus.ACTIVE) {
+                        if (user.authDisabled && authRepository.currentUser?.uid == uid) {
+                            android.widget.Toast.makeText(appContext, "Sign-in disabled. Contact the society office.", android.widget.Toast.LENGTH_LONG).show()
+                            authRepository.signOut()
+                            navController.navigate(Routes.SIGN_IN) { popUpTo(navController.graph.id) }
+                        } else if (user.needsDetails() && currentRoute != Routes.COMPLETE_PROFILE) {
+                            navController.navigate(Routes.COMPLETE_PROFILE) { popUpTo(navController.graph.id) }
+                        } else if (user.status != UserStatus.ACTIVE) {
                             if (currentRoute?.startsWith(Routes.MAIN) == true) {
                                 navController.navigate(Routes.PENDING) {
                                     popUpTo(navController.graph.id) { inclusive = false }
@@ -225,6 +239,7 @@ private fun PlayerGraph(
         }
     }
     NavHost(
+        modifier = Modifier.elasticEdges(),
         navController = navController,
         startDestination = startDestination,
     ) {

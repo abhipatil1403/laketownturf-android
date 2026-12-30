@@ -154,7 +154,7 @@ class SignInViewModel(
         }
         val user = result.getOrThrow()
         val destination = when {
-            user == null -> SignInResult.NoAccount
+            user == null || user.needsDetails() -> SignInResult.NoAccount
             user.status == UserStatus.ACTIVE -> SignInResult.Active
             else -> SignInResult.Pending
         }
