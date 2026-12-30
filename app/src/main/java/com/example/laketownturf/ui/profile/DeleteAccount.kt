@@ -8,6 +8,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import com.example.laketownturf.data.api.ApiClient
+import com.example.laketownturf.ui.components.LTTDangerButton
 import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.*
 
@@ -17,9 +18,11 @@ internal fun DeleteAccount(onDeleted: () -> Unit) {
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
-    TextButton(onClick = { error = null; open = true }, modifier = Modifier.fillMaxWidth()) {
-        Text("Delete account", color = MaterialTheme.colorScheme.error)
-    }
+    LTTDangerButton(
+        text = "Delete account",
+        onClick = { error = null; open = true },
+        modifier = Modifier.fillMaxWidth(),
+    )
     if (!open) return
     val uid = remember { FirebaseAuth.getInstance().currentUser?.uid } ?: return
     val progress = remember { androidx.compose.animation.core.Animatable(0f) }
@@ -27,16 +30,20 @@ internal fun DeleteAccount(onDeleted: () -> Unit) {
         title = { Text("Delete your account?") },
         text = {
             Column {
-                Text("This permanently removes your profile, favorites and feedback. Financial records are retained for reconciliation. Sign in again first if your session is older than 10 minutes.")
+                Text("This permanently deletes your account, profile, favorites and feedback. This action cannot be undone. Financial records may be retained for reconciliation. Sign in again first if your session is older than 10 minutes.")
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 Spacer(Modifier.height(12.dp))
-                if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-                else LinearProgressIndicator(progress = { progress.value }, modifier = Modifier.fillMaxWidth())
+                LinearProgressIndicator(
+                    progress = { if (busy) 1f else progress.value },
+                    modifier = Modifier.fillMaxWidth(),
+                    color = MaterialTheme.colorScheme.primary,
+                    trackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
+                )
             }
         },
         dismissButton = { TextButton(enabled = !busy, onClick = { open = false }) { Text("Cancel") } },
         confirmButton = {
-            Text(if (busy) "Deleting…" else "Hold 2s to delete", color = MaterialTheme.colorScheme.error,
+            Text(if (busy) "Deleting…" else "Hold 2 seconds to delete permanently", color = MaterialTheme.colorScheme.error,
                 modifier = Modifier.pointerInput(uid, busy) {
                     if (!busy) detectTapGestures(onPress = {
                         coroutineScope {
@@ -65,5 +72,9 @@ internal fun DeleteAccount(onDeleted: () -> Unit) {
                         }
                     })
                 }.padding(14.dp))
-        })
+        },
+        containerColor = MaterialTheme.colorScheme.surface,
+        titleContentColor = MaterialTheme.colorScheme.onSurface,
+        textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }

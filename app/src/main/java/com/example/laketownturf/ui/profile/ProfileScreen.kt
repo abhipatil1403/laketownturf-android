@@ -488,13 +488,14 @@ fun ProfileScreen(
 
             Spacer(modifier = Modifier.height(32.dp))
 
-            DeleteAccount { viewModel.logout() }
             // Logout
             LTTDangerButton(
                 text = androidx.compose.ui.res.stringResource(com.example.laketownturf.R.string.sign_out),
                 onClick = { showLogoutDialog = true },
                 modifier = Modifier.fillMaxWidth(),
             )
+            Spacer(modifier = Modifier.height(10.dp))
+            DeleteAccount { viewModel.logout() }
             
             Spacer(modifier = Modifier.height(40.dp))
             Text("Created by Abhishek", modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant.copy(alpha = 0.65f))
