@@ -41,7 +41,15 @@ internal fun DeleteAccount(onDeleted: () -> Unit) {
                     if (!busy) detectTapGestures(onPress = {
                         coroutineScope {
                             val hold = launch {
-                                progress.animateTo(1f, androidx.compose.animation.core.tween(2000))
+                                // Device animation speed must never shorten the destructive hold.
+                                val start = android.os.SystemClock.elapsedRealtime()
+                                while (true) {
+                                    val elapsed = android.os.SystemClock.elapsedRealtime() - start
+                                    if (elapsed >= 2000L) break
+                                    progress.snapTo(elapsed / 2000f)
+                                    delay(25L)
+                                }
+                                ensureActive()
                                 scope.launch {
                                     busy = true
                                     try {

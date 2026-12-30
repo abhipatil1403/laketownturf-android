@@ -73,6 +73,7 @@ class UserRepository(
                 }
                 if (snapshot?.metadata?.isFromCache == true && !snapshot.exists()) return@addSnapshotListener
                 val user = snapshot?.toObject(User::class.java)
+                if (snapshot?.metadata?.isFromCache == true && user?.authDisabled == true) return@addSnapshotListener
                 trySend(user)
             }
         awaitClose { registration.remove() }
